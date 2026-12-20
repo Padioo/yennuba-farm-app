@@ -1,9 +1,10 @@
 import {
   AlertCircle, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight, BadgeCheck, Ban, Banknote, Bug, CalendarClock, CalendarDays, CalendarX, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, ClipboardList, CloudRain, Download, Droplets, Eye, FileBarChart, FileDown, Flame, Hammer, HandCoins, Hourglass, Info, Landmark, LayoutDashboard, Leaf, Lightbulb, Loader2, Package, PackageCheck, Pencil, Plus, Printer, Receipt, Scale, Scissors, Search, Settings, Sheet, ShieldCheck, Shovel, SprayCan, Sprout, Star, Sun, Tag, Tractor, Trash2, TrendingUp, Truck, Upload, Users, Wallet, Warehouse, Wrench, X,
+  Cloud, CloudSun, CloudFog, CloudDrizzle, CloudLightning, Snowflake, MapPin, Wind, Droplet, Bell, User, LogOut, Sparkles, Thermometer, Navigation, RefreshCw, Clock, Gauge, Layers, ArrowUpDown, Command, CornerDownLeft, Moon, Monitor,
 } from "lucide-react";
 
 /* Only the icons the app uses are bundled (keeps the phone download small). */
-const ICON_MAP: Record<string, any> = { AlertCircle, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight, BadgeCheck, Ban, Banknote, Bug, CalendarClock, CalendarDays, CalendarX, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, ClipboardList, CloudRain, Download, Droplets, Eye, FileBarChart, FileDown, Flame, Hammer, HandCoins, Hourglass, Info, Landmark, LayoutDashboard, Leaf, Lightbulb, Loader2, Package, PackageCheck, Pencil, Plus, Printer, Receipt, Scale, Scissors, Search, Settings, Sheet, ShieldCheck, Shovel, SprayCan, Sprout, Star, Sun, Tag, Tractor, Trash2, TrendingUp, Truck, Upload, Users, Wallet, Warehouse, Wrench, X };
+const ICON_MAP: Record<string, any> = { AlertCircle, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight, BadgeCheck, Ban, Banknote, Bug, CalendarClock, CalendarDays, CalendarX, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, ClipboardList, CloudRain, Download, Droplets, Eye, FileBarChart, FileDown, Flame, Hammer, HandCoins, Hourglass, Info, Landmark, LayoutDashboard, Leaf, Lightbulb, Loader2, Package, PackageCheck, Pencil, Plus, Printer, Receipt, Scale, Scissors, Search, Settings, Sheet, ShieldCheck, Shovel, SprayCan, Sprout, Star, Sun, Tag, Tractor, Trash2, TrendingUp, Truck, Upload, Users, Wallet, Warehouse, Wrench, X, Cloud, CloudSun, CloudFog, CloudDrizzle, CloudLightning, Snowflake, MapPin, Wind, Droplet, Bell, User, LogOut, Sparkles, Thermometer, Navigation, RefreshCw, Clock, Gauge, Layers, ArrowUpDown, Command, CornerDownLeft, Moon, Monitor };
 
 export const KEY = "yennuba-potato-app-v2";
 /* ---------- utilities ---------- */
@@ -93,7 +94,9 @@ export const ICONS = ["Tractor", "Sprout", "Leaf", "SprayCan", "Bug", "Droplets"
 export const ROLES = [["", "Nothing special"], ["spray", "Blight spray (drives spray reminders)"], ["hill", "Hilling (drives hilling reminder)"], ["haulm", "Haulm kill (drives harvest planning)"]];
 export const CURRENCIES = [["$", "US dollar ($)"], ["₦", "Nigerian naira (₦)"], ["GH₵ ", "Ghana cedi (GH₵)"], ["KSh ", "Kenyan shilling (KSh)"], ["R ", "South African rand (R)"], ["€", "Euro (€)"], ["£", "British pound (£)"]];
 export const VARIETIES = ["Markies", "Panamera", "Santana", "Spunta", "Désirée", "Bellarosa", "Nicola", "Russet Burbank", "Granola"];
-export const BASE_META = { farm: "Yennuba Farms", cur: "$", unit: "acre", terms: 14, sprayDays: 10, yieldTarget: 12, fallbackPrice: 300, demo: false };
+export const BASE_META = { farm: "Yennuba Farms", cur: "$", unit: "acre", terms: 14, sprayDays: 10, yieldTarget: 12, fallbackPrice: 300, demo: false, owner: "", loc: { name: "Tamale, Ghana", lat: 9.4008, lon: -0.8393 } };
+/** existing saved records may predate the location setting; null means the user turned weather off */
+export const locOf = (meta) => (meta.loc === undefined ? BASE_META.loc : meta.loc);
 
 export const baseConfig = () => ({ cats: DEFAULT_CATS.map((c) => ({ ...c })), types: DEFAULT_TYPES.map((t) => ({ ...t })), grades: DEFAULT_GRADES.map((g) => ({ ...g })) });
 export const emptyState = (st) => ({ ...st, meta: { ...st.meta, demo: false }, fields: [], acts: [], harvests: [], deliveries: [], capital: [] });
