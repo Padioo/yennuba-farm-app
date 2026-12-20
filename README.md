@@ -1,5 +1,16 @@
 # Yennuba Farms
-Vite + React + TypeScript app. Deploy the contents of this folder as the GitHub repository root on Vercel.
+Farm management app (Vite + React + TypeScript). Deploy the contents of this folder as the GitHub repository root on Vercel.
 Build command: npm run build
 Output directory: dist
-The app stores data in this browser's localStorage. Data is local to each browser/device.
+
+The app stores data in this browser's localStorage, so records stay on each browser or device. Use Settings → Download backup to move records between devices.
+
+## Structure
+- `src/App.tsx`: app shell (sidebar on desktop, bottom tabs on phones)
+- `src/pages/`: Home dashboard, Fields, Activity, Harvest & sales, Money, Reports
+- `src/forms/Forms.tsx`: add/edit sheets and settings
+- `src/components/`: shared UI and SVG charts
+- `src/lib/model.tsx`: data model, demo data and derived numbers
+- `src/lib/reports.ts`: weekly, bi-weekly, monthly, quarterly and yearly report periods and totals
+- `src/lib/exporters.ts`: PDF (jsPDF) and CSV report downloads, loaded only when needed
+- `src/styles.css`: design system
