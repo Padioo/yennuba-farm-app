@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Ic, uid, today, addDays, fmtDate, tn, sumBy, seed, emptyState, GKEYS, SKEYS, GCOL, CAT_PAL, ICONS, ROLES, CURRENCIES, VARIETIES, HA_PER_ACRE, locOf } from "../lib/model";
 import { useApp } from "../context";
+import { getTheme, setTheme, ThemePref } from "../lib/theme";
 import { Sheet, Fld, PhotoPick } from "../components/ui";
 
 export function AddMenu() {
@@ -481,6 +482,7 @@ export function Settings() {
         <button onClick={() => nav("types")}><div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n="ClipboardList" /></div><div><b>Work types</b><small>The jobs you log, and their icons</small></div><Ic n="ChevronRight" s={18} /></button>
         <button onClick={() => nav("grades")}><div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n="Scale" /></div><div><b>Size grades</b><small>Match the names your buyers use</small></div><Ic n="ChevronRight" s={18} /></button>
       </div>
+      <ThemePicker />
       <div className="two">
         <Fld label="Farm name" id="s-f"><input id="s-f" value={m.farm} onChange={(e) => setM({ ...m, farm: e.target.value })} /></Fld>
         <Fld label="Your name (optional)" id="s-o"><input id="s-o" value={m.owner} placeholder="Shown in the greeting" onChange={(e) => setM({ ...m, owner: e.target.value })} /></Fld>
@@ -547,6 +549,32 @@ function LocationPicker({ loc, onChange }) {
           })}
         </div>
       )}
+    </div>
+  );
+}
+
+/* light / dark / follow the device; applies at once and is remembered on this device */
+export function ThemePicker() {
+  const [t, setT] = useState<ThemePref>(getTheme());
+  const pick = (v: ThemePref) => {
+    const root = document.documentElement;
+    root.classList.add("theme-anim");
+    setTheme(v);
+    setT(v);
+    setTimeout(() => root.classList.remove("theme-anim"), 450);
+  };
+  const opts: [ThemePref, string, string, string[]][] = [["light", "Light", "Sun", ["l", "l"]], ["dark", "Dark", "Moon", ["d", "d"]], ["system", "Automatic", "Monitor", ["l", "d"]]];
+  return (
+    <div className="fld"><label>Appearance</label>
+      <div className="theme-pick" role="radiogroup" aria-label="Appearance">
+        {opts.map(([v, l, ic, sw]) => (
+          <button key={v} role="radio" aria-checked={t === v} className={t === v ? "on" : ""} onClick={() => pick(v)}>
+            <span className="sw">{sw.map((c, i) => <i key={i} className={c} />)}</span>
+            <span><Ic n={ic} s={14} />{l}</span>
+          </button>
+        ))}
+      </div>
+      <p className="hint">Automatic follows your phone or computer’s setting. Saved on this device.</p>
     </div>
   );
 }
