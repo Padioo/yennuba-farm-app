@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { Ic, KEY, seed, derive, num2, typeOfIn, GCOL, CAT_PAL, CAT_OTHER } from "./lib/model";
 import { Ctx } from "./context";
 import { Logo } from "./components/ui";
+import { Search, Bell, Profile } from "./components/TopBar";
 import Home, { ActivityView } from "./pages/Home";
 import { Fields, FieldDetail } from "./pages/Fields";
 import Activity from "./pages/Activity";
@@ -17,7 +18,7 @@ import { AddMenu, ActivityForm, HarvestForm, DeliveryForm, FieldForm, CapitalFor
    ===================================================================== */
 
 const NAV: [string, string, string][] = [
-  ["today", "Home", "LayoutDashboard"],
+  ["today", "Dashboard", "LayoutDashboard"],
   ["fields", "Fields", "Sprout"],
   ["activity", "Activity", "ClipboardList"],
   ["harvest", "Harvest", "Package"],
@@ -25,6 +26,7 @@ const NAV: [string, string, string][] = [
   ["reports", "Reports", "FileBarChart"],
 ];
 const TITLES = Object.fromEntries(NAV.map(([k, l]) => [k, l]));
+const SHORT = { today: "Home", fields: "Fields", activity: "Activity", harvest: "Harvest", money: "Money", reports: "Reports" };
 
 export default function App() {
   const [s, setS] = useState(null);
@@ -36,6 +38,7 @@ export default function App() {
   const [toast, setToast] = useState(null);
   const [saveErr, setSaveErr] = useState(false);
   const [loadFail, setLoadFail] = useState(false);
+  const [msearch, setMsearch] = useState(false);
   const canSave = useRef(true);
   const prev = useRef(null);
 
@@ -111,40 +114,46 @@ export default function App() {
   else if (tab === "reports") page = <Reports />;
   else page = <Money />;
 
-  const ViewToggle = ({ compact = false }) => (
-    <div className={"vt" + (compact ? " compact" : "")} role="group" aria-label="View mode">
-      <button className={!ro ? "on" : ""} onClick={() => setRo(false)} aria-pressed={!ro} title="Manager view: log and edit records"><Ic n="Pencil" s={15} /><span>Manager</span></button>
-      <button className={ro ? "on" : ""} onClick={() => setRo(true)} aria-pressed={ro} title="Shareholder view: read only"><Ic n="Eye" s={15} /><span>Shareholder</span></button>
-    </div>
-  );
+  const pdfNow = async () => {
+    try { const [m, r] = await Promise.all([import("./lib/exporters"), import("./lib/reports")]); m.downloadPdf(s, r.buildReport(s, "monthly", 0)); toastMsg("This month’s report downloaded"); } catch (e) { toastMsg("Could not create the PDF"); }
+  };
 
   return (
     <Ctx.Provider value={ctx}>
       <div className="yf">
         <div className="app">
           <aside className="rail">
-            <div className="brand"><Logo /><div><b>{s.meta.farm}</b><span>Farm management</span></div></div>
+            <div className="brand"><Logo /><div><b>{s.meta.farm}</b><span>Farm intelligence</span></div></div>
             <nav aria-label="Main">
-              <p className="rail-l">Menu</p>
-              {NAV.map(([k, l, i]) => (
+              <p className="rail-l">Overview</p>
+              {NAV.slice(0, 4).map(([k, l, i]) => (
                 <button key={k} className={"ni" + (tab === k ? " on" : "")} onClick={() => go(k)} aria-current={tab === k ? "page" : undefined}><Ic n={i} s={19} />{l}</button>
               ))}
-            </nav>
-            <div className="rail-foot">
-              {!ro && <button className="btn wide" onClick={() => open("add")}><Ic n="Plus" s={18} />Add record</button>}
-              <ViewToggle />
+              <p className="rail-l">Finance</p>
+              {NAV.slice(4).map(([k, l, i]) => (
+                <button key={k} className={"ni" + (tab === k ? " on" : "")} onClick={() => go(k)} aria-current={tab === k ? "page" : undefined}><Ic n={i} s={19} />{l}</button>
+              ))}
+              <p className="rail-l">System</p>
               <button className="ni" onClick={() => open("settings")}><Ic n="Settings" s={19} />Settings</button>
+            </nav>
+            <div className="rail-card">
+              <span className="rc-i"><Ic n="FileBarChart" s={18} /></span>
+              <b>Stakeholder report</b>
+              <p>This month’s performance as a polished PDF.</p>
+              <button className="btn sm light" onClick={pdfNow}><Ic n="Download" s={15} />Download</button>
             </div>
           </aside>
 
           <div className="main">
             <header className="top">
-              <div className="brand m"><Logo size={30} /><b>{TITLES[tab] === "Home" ? s.meta.farm : TITLES[tab]}</b></div>
-              <div className="top-d"><span className="crumb">{s.meta.farm}<Ic n="ChevronRight" s={14} />{TITLES[tab]}</span></div>
+              <div className="brand m"><Logo size={32} /><b>{tab === "today" ? s.meta.farm : TITLES[tab]}</b></div>
+              <div className="top-d"><Search /></div>
               <div className="grow" />
-              <ViewToggle compact />
-              <button className="icon-btn m-only" onClick={() => open("settings")} aria-label="Settings"><Ic n="Settings" /></button>
+              <button className="icon-btn round m-only" onClick={() => setMsearch(true)} aria-label="Search"><Ic n="Search" s={19} /></button>
+              <Bell />
+              <Profile ro={ro} setRo={setRo} />
             </header>
+            {msearch && <div className="msearch"><Search mobile onDone={() => setMsearch(false)} /><button className="link" onClick={() => setMsearch(false)}>Cancel</button></div>}
             {ro && <div className="banner ro"><Ic n="Eye" s={16} />Shareholder view · everything is visible, nothing can be changed.</div>}
             {loadFail && <div className="banner bad">Saved records could not be read, so changes will not be saved until you reload.</div>}
             {saveErr && !loadFail && <div className="banner warn">Changes are not being saved on this device. They will be lost when you close the page.</div>}
@@ -154,10 +163,10 @@ export default function App() {
 
         <nav className="bottom" aria-label="Main">
           {NAV.map(([k, l, i]) => (
-            <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)} aria-current={tab === k ? "page" : undefined}><span className="pi"><Ic n={i} s={21} /></span><span className="pl">{l}</span></button>
+            <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)} aria-current={tab === k ? "page" : undefined}><span className="pi"><Ic n={i} s={21} /></span><span className="pl">{SHORT[k]}</span></button>
           ))}
         </nav>
-        {!ro && <button className="fab" onClick={() => open("add")} aria-label="Add record"><Ic n="Plus" s={24} /></button>}
+        {!ro && <button className="fab" onClick={() => open("add")} aria-label="Add record"><Ic n="Plus" s={24} /><span>Add</span></button>}
 
         {sheet && sheet.kind === "add" && <AddMenu />}
         {sheet && sheet.kind === "activity" && <ActivityForm key={sheet.edit ? sheet.edit.id : "new"} preset={sheet.preset} edit={sheet.edit} />}

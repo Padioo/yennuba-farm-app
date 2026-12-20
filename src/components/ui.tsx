@@ -1,13 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Ic, STAGES, cycle, today, sumBy, GKEYS, tn, compress } from "../lib/model";
 import { useApp } from "../context";
+import { Count } from "./fx";
 
-export function Logo({ size = 34 }) {
+export function Logo({ size = 36 }) {
+  const id = useId().replace(/:/g, "");
   return (
     <svg className="logo" width={size} height={size} viewBox="0 0 36 36" aria-hidden="true">
-      <rect width="36" height="36" rx="10" fill="var(--brand)" />
-      <path d="M9 20.5c0-6 4.6-10.5 10.5-10.5 5 0 8.5 3 8.5 7.5 0 6.6-5.1 11-11 11-4.6 0-8-3.2-8-8z" fill="#F4C25B" />
-      <circle cx="16" cy="17" r="1.3" fill="#9A6B12" /><circle cx="22" cy="21" r="1.3" fill="#9A6B12" /><circle cx="16.5" cy="24" r="1.1" fill="#9A6B12" />
+      <defs>
+        <linearGradient id={`a${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#34D399" /><stop offset=".5" stopColor="#16A34A" /><stop offset="1" stopColor="#0F5F2E" /></linearGradient>
+        <linearGradient id={`b${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FDE68A" /><stop offset="1" stopColor="#F59E0B" /></linearGradient>
+      </defs>
+      <rect width="36" height="36" rx="11" fill={`url(#a${id})`} />
+      <path d="M8 26c3-9 9-14 20-15-1 9-7 15-15 16" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M10.5 21.5c0-5.3 4-9.3 9.3-9.3 4.4 0 7.5 2.7 7.5 6.6 0 5.8-4.5 9.7-9.7 9.7-4.1 0-7.1-2.8-7.1-7z" fill={`url(#b${id})`} />
+      <circle cx="17" cy="18.5" r="1.2" fill="#9A6B12" /><circle cx="22" cy="21.8" r="1.2" fill="#9A6B12" /><circle cx="17.6" cy="24.4" r="1" fill="#9A6B12" />
     </svg>
   );
 }
@@ -42,8 +49,8 @@ export function Kpi({ label, value, sub = null, tone = "", icon = null, delta = 
   }
   return (
     <div className="kpi">
-      <div className="kpi-h">{icon && <span className="kpi-i"><Ic n={icon} s={16} /></span>}<span className="kl">{label}</span></div>
-      <div className={"kv " + tone}>{value}</div>
+      <div className="kpi-h"><span className="kl">{label}</span>{icon && <span className="kpi-i"><Ic n={icon} s={18} /></span>}</div>
+      <div className={"kv " + tone}>{typeof value === "string" ? <Count text={value} /> : value}</div>
       {(sub || dEl) && <div className="ks">{dEl}{sub && <span>{sub}</span>}</div>}
       {children}
     </div>

@@ -1,151 +1,221 @@
-import { useMemo } from "react";
-import { Ic, cycle, today, sumBy, fmtDate, fmtLong, relDay, num2, tn, addDays, diff, parse, iso, attention, emptyState, dVal } from "../lib/model";
+import { useMemo, useState } from "react";
+import { Ic, cycle, today, sumBy, fmtDate, fmtLong, relDay, num2, tn, addDays, diff, parse, iso, attention, emptyState, dVal, GKEYS, pad } from "../lib/model";
 import { useApp } from "../context";
-import { Kpi, Empty, SecHead, StageSegments, Sheet } from "../components/ui";
-import { Donut, AreaLine } from "../components/charts";
-import { balanceAt } from "../lib/reports";
+import { Empty, StageSegments, Sheet } from "../components/ui";
+import { Donut, AreaLine, Gauge } from "../components/charts";
+import { Count, Tile } from "../components/fx";
+import WeatherTile from "../components/Weather";
+import FieldSpotlight from "../components/FieldScene";
+import { balanceAt, buildReport, pctChange, PERIODS, PeriodKind } from "../lib/reports";
 
 export function greeting() {
   const h = new Date().getHours();
   return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
+const PERIOD_NAME = { weekly: "This week", biweekly: "This fortnight", monthly: "This month", quarterly: "This quarter", yearly: "This year" };
+
+export function Delta({ v, upGood = true }) {
+  if (v === undefined) return null;
+  if (v === null) return <span className="delta flat">New</span>;
+  if (Math.abs(v) < 0.005) return <span className="delta flat">0%</span>;
+  const good = v > 0 === upGood;
+  return <span className={"delta " + (good ? "up" : "down")}><Ic n={v > 0 ? "ArrowUpRight" : "ArrowDownRight"} s={13} />{Math.abs(Math.round(v * 100))}%</span>;
+}
+
+function Mini({ i, icon, label, value, children = null, tone = "" }) {
+  return (
+    <Tile i={i} className="card mini">
+      <div className="mini-h"><span>{label}</span><span className={"mini-i " + tone}><Ic n={icon} s={18} /></span></div>
+      <div className="mini-v"><Count text={value} /></div>
+      {children}
+    </Tile>
+  );
+}
+
 export default function Home() {
-  const { s, d, fmt, U, ro, open, go, openField, setSub, update, catColor } = useApp();
+  const { s, d, fmt, U, ro, open, go, openField, setSub, update, catColor, toastMsg, grades } = useApp();
   const t = today();
+  const [kind, setKind] = useState<PeriodKind>("monthly");
+  const [metric, setMetric] = useState("bal");
+  const [busy, setBusy] = useState(false);
+  const r = useMemo(() => buildReport(s, kind, 0), [s, kind]);
   const items = useMemo(() => attention(s, d, t, fmt), [s, d]);
   const live = s.fields.filter((f) => ["growing", "ready"].includes(cycle(f, t).state));
   const liveArea = sumBy(live, (f) => f.area);
-  const spentPct = d.totalBudget ? Math.min(100, Math.round((d.cost / d.totalBudget) * 100)) : 0;
-  const recent = [...s.acts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
-  const ready = live.filter((f) => cycle(f, t).state === "ready");
-  const next = live.map((f) => ({ f, c: cycle(f, t) })).filter((x) => x.c.state === "growing").sort((a, b) => a.c.left - b.c.left)[0];
+  const allArea = sumBy(s.fields, (f) => f.area);
+  const expected = d.gross + liveArea * (+s.meta.yieldTarget || 0);
   const parts = [...s.cats.map((c) => ({ id: c.id, name: c.name, v: d.byCat[c.id], c: catColor(c.id) })), ...(d.uncat > 0 ? [{ id: "_u", name: "Uncategorised", v: d.uncat, c: "#9AA19A" }] : [])];
-  const thisWeek = s.acts.filter((a) => diff(t, a.date) < 7 && a.date <= t);
+  const recent = [...s.acts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+  const gradeTotals = grades.map((g) => ({ ...g, v: sumBy(s.harvests, (h) => +h.grades[g.k] || 0) }));
 
-  // cash balance, last 12 weeks
-  const trend = useMemo(() => {
+  // finance analysis, last 8 months
+  const series = useMemo(() => {
+    const base = parse(t);
     const out = [];
-    for (let i = 11; i >= 0; i--) {
-      const day = addDays(t, -i * 7);
-      out.push({ label: fmtDate(day), v: balanceAt(s, day) });
+    for (let i = 7; i >= 0; i--) {
+      const m0 = new Date(base.getFullYear(), base.getMonth() - i, 1, 12);
+      const key = `${m0.getFullYear()}-${pad(m0.getMonth() + 1)}`;
+      const end = i === 0 ? t : iso(new Date(m0.getFullYear(), m0.getMonth() + 1, 0, 12));
+      const inMonth = (x) => x && x.slice(0, 7) === key;
+      out.push({
+        label: m0.toLocaleDateString("en-GB", { month: "short" }),
+        tipLabel: m0.toLocaleDateString("en-GB", { month: "long", year: "numeric" }),
+        bal: balanceAt(s, end),
+        out: sumBy(s.acts.filter((a) => inMonth(a.date)), (a) => +a.cost),
+        sales: sumBy(s.deliveries.filter((x) => inMonth(x.date)), dVal),
+      });
     }
     return out;
   }, [s]);
+  const METRICS = { bal: ["Cash balance", "var(--brand)"], out: ["Spending", "#E8890C"], sales: ["Sales", "#2F7FE0"] };
 
   const run = (a) => {
+    if (!a) return;
     if (a.kind === "activity") open("activity", { preset: { type: a.type, fieldIds: [a.id] } });
     else if (a.kind === "harvest") open("harvest", { preset: { fieldId: a.id } });
     else if (a.kind === "deliveries") { setSub("deliveries"); go("harvest"); }
     else if (a.kind === "money") go("money");
   };
+  const exportPdf = async () => {
+    setBusy(true);
+    try { const m = await import("../lib/exporters"); m.downloadPdf(s, r); toastMsg("Report downloaded"); } catch (e) { toastMsg("Could not create the PDF"); }
+    setBusy(false);
+  };
 
   return (
     <>
-      <div className="welcome">
-        <div>
-          <p className="eyebrow">{fmtLong(t)}</p>
-          <h1>{greeting()}</h1>
-          <p className="welcome-s">Here’s what’s happening at {s.meta.farm}.</p>
+      <div className="hero-head">
+        <div className="hh-t">
+          <h1>{greeting()}{s.meta.owner ? `, ${s.meta.owner.split(" ")[0]}` : ""}!</h1>
+          <p>Monitor {s.meta.farm} with live figures from the field.</p>
         </div>
-        {!ro && (
-          <div className="welcome-a">
-            <button className="btn ghost" onClick={() => go("reports")}><Ic n="FileBarChart" s={18} />Reports</button>
-            <button className="btn" onClick={() => open("activity")}><Ic n="Plus" s={18} />Log work</button>
-          </div>
-        )}
-        {ro && <button className="btn" onClick={() => go("reports")}><Ic n="Download" s={18} />Download report</button>}
+        <div className="hh-a">
+          <label className="select-pill">
+            <Ic n="CalendarDays" s={16} />
+            <select value={kind} onChange={(e) => setKind(e.target.value as PeriodKind)} aria-label="Period">
+              {PERIODS.map(([k]) => <option key={k} value={k}>{PERIOD_NAME[k]}</option>)}
+            </select>
+            <Ic n="ChevronDown" s={15} />
+          </label>
+          <button className="btn" onClick={exportPdf} disabled={busy}>{busy ? <Ic n="Loader2" s={17} className="spin" /> : <Ic n="Download" s={17} />}Export</button>
+        </div>
       </div>
 
       {s.meta.demo && (
         <div className="demo">
-          <Ic n="Info" s={18} />
-          <div><b>You’re viewing demo data.</b> Explore freely, then clear it to start your real records.</div>
+          <Ic n="Sparkles" s={18} />
+          <div><b>You’re exploring demo data.</b> Clear it whenever you’re ready to start your real records.</div>
           {!ro && <button className="btn sm ghost" onClick={() => update((st) => emptyState(st), "Demo data cleared", true)}>Clear demo</button>}
         </div>
       )}
 
-      <div className="kgrid">
-        <Kpi icon="Landmark" label="Cash in bank" value={fmt(d.cash)} tone={d.cash < 0 ? "neg" : ""} sub={`${fmt(d.capital)} capital in`} />
-        <Kpi icon="Receipt" label="Owed to us" value={fmt(d.owed)} tone={d.overdueList.length ? "warn" : ""} sub={d.overdueList.length ? `${d.overdueList.length} overdue` : "Nothing overdue"} />
-        <Kpi icon="Package" label="Harvested" value={tn(d.gross)} sub={d.gross ? `${Math.round((d.marketable / d.gross) * 100)}% sellable` : "No harvest yet"} />
-        <Kpi icon="Wallet" label="Season spend" value={fmt(d.cost)} sub={d.totalBudget ? `${spentPct}% of ${fmt(d.totalBudget)} budget` : ""}>
-          {d.totalBudget > 0 && <div className="meter"><div style={{ width: `${spentPct}%` }} className={d.cost > d.totalBudget ? "over" : ""} /></div>}
-        </Kpi>
-      </div>
+      <div className="hgrid">
+        <Tile i={0} className="card a-wx"><WeatherTile /></Tile>
 
-      <div className="dash">
-        <div className="dash-main">
-          <div className="card season">
-            <div className="season-top">
-              <div>
-                <p className="eyebrow">In the ground</p>
-                <div className="season-n"><span>{num2(liveArea)}</span> {U.short}</div>
-                <p className="mut">{live.length} {live.length === 1 ? "field" : "fields"} growing · {thisWeek.length} jobs logged this week</p>
-              </div>
-              <div className={"season-next" + (ready.length ? " ready" : "")}>
-                <Ic n={ready.length ? "PackageCheck" : "CalendarClock"} s={20} />
-                <div>
-                  <small>{ready.length ? "Ready now" : "Next harvest"}</small>
-                  <b>{ready.length ? ready.map((f) => f.name).join(", ") : next ? `${next.f.name} · ${fmtDate(next.c.harvestOn)}` : "None planned"}</b>
-                  {!ready.length && next && <small>in {next.c.left} days</small>}
-                </div>
-              </div>
-            </div>
-            {s.fields.length === 0 ? (
-              <Empty icon="Sprout" title="No fields yet" text="Add your first potato field to see the season timeline." action={!ro && <button className="btn" onClick={() => open("field")}>Add a field</button>} />
-            ) : <Timeline fields={s.fields} onOpen={openField} />}
+        <Tile i={1} className="card a-prod">
+          <div className="t-head"><div><h2>Production overview</h2><p>{expected > d.gross ? `~${tn(expected - d.gross)} more expected from growing fields` : "Harvest by size grade"}</p></div><span className="chip-s">Season</span></div>
+          <div className="gauge-wrap">
+            <Gauge parts={gradeTotals.map((g) => ({ v: g.v, c: g.c }))} capacity={d.gross} center={tn(d.gross)} sub="Total harvested" />
           </div>
+          <div className="g-legend">
+            {gradeTotals.map((g) => <span key={g.k}><i style={{ background: g.c }} />{g.name}<b>{d.gross ? Math.round((g.v / d.gross) * 100) : 0}%</b></span>)}
+          </div>
+        </Tile>
 
-          <section>
-            <SecHead title="Needs attention">{items.length > 0 && <span className="count">{items.length}</span>}</SecHead>
-            {items.length === 0 ? (
-              <div className="ok-card"><Ic n="CircleCheck" />All clear. Nothing is overdue or running over budget.</div>
-            ) : (
-              <div className="card flush">
-                {items.slice(0, 6).map((x, i) => (
-                  <div className={"attn lv" + x.lv} key={i}>
-                    <div className="ai"><Ic n={x.ic} s={18} /></div>
-                    <div className="at"><b>{x.title}</b><p>{x.text}</p></div>
-                    {!ro && x.act && <button className="btn sm ghost" onClick={() => run(x.act)}>{x.act.label}</button>}
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section>
-            <SecHead title="Latest from the farm"><button className="link" onClick={() => go("activity")}>See all<Ic n="ArrowRight" s={15} /></button></SecHead>
-            {recent.length === 0 ? <p className="mut">Nothing logged yet.</p> : <div className="card flush">{recent.map((a) => <ActItem key={a.id} a={a} />)}</div>}
-          </section>
+        <div className="a-stats">
+          <Mini i={2} icon="Layers" label="Land under crop" value={`${num2(liveArea)} ${U.short}`} tone="green">
+            <p className="mini-s">{live.length} of {s.fields.length} fields growing · {num2(allArea)} {U.short} total</p>
+          </Mini>
+          <Mini i={3} icon="TrendingUp" label={`Revenue · ${PERIOD_NAME[kind].toLowerCase()}`} value={fmt(r.cur.invoiced)} tone="blue">
+            <p className="mini-s"><Delta v={pctChange(r.cur.invoiced, r.prev.invoiced)} /> vs {fmt(r.prev.invoiced)} before</p>
+          </Mini>
+          <Mini i={4} icon="Landmark" label="Cash in bank" value={fmt(d.cash)} tone={d.cash < 0 ? "red" : "gold"}>
+            <p className="mini-s">{fmt(d.owed)} owed to us{d.overdueList.length ? ` · ${d.overdueList.length} late` : ""}</p>
+          </Mini>
+          <Mini i={5} icon="Wallet" label={`Spent · ${PERIOD_NAME[kind].toLowerCase()}`} value={fmt(r.cur.spent)} tone="purple">
+            <p className="mini-s"><Delta v={pctChange(r.cur.spent, r.prev.spent)} upGood={false} /> {d.totalBudget ? `${Math.round((d.cost / d.totalBudget) * 100)}% of season budget` : ""}</p>
+          </Mini>
         </div>
 
-        <aside className="dash-side">
-          <div className="card">
-            <SecHead title="Where the money went"><button className="link" onClick={() => go("money")}>Details</button></SecHead>
-            <div className="donut-wrap">
-              <Donut parts={parts} total={d.cost} fmt={fmt} size={176} />
+        <Tile i={6} className="card a-chart">
+          <div className="t-head">
+            <div><h2>Financial analysis</h2><p>Last 8 months</p></div>
+            <div className="tabs-s" role="tablist">
+              {Object.entries(METRICS).map(([k, [l]]) => <button key={k} role="tab" aria-selected={metric === k} className={metric === k ? "on" : ""} onClick={() => setMetric(k)}>{l}</button>)}
             </div>
+          </div>
+          <AreaLine key={metric} points={series.map((p) => ({ label: p.label, tipLabel: p.tipLabel, v: p[metric] }))} fmt={fmt} color={METRICS[metric][1]} height={290} name={METRICS[metric][0]} label={`${METRICS[metric][0]} over the last 8 months`} />
+        </Tile>
+
+        <Tile i={7} className="card flush a-spot"><FieldSpotlight /></Tile>
+
+        <Tile i={8} className="card a-tasks">
+          <div className="t-head">
+            <div><h2>Tasks & alerts</h2><p>{items.length ? `${items.length} need attention` : "All clear"}</p></div>
+            {!ro && <button className="btn sm" onClick={() => open("activity")}><Ic n="Plus" s={16} />Log work</button>}
+          </div>
+          {items.length === 0 ? (
+            <div className="ok-card"><Ic n="CircleCheck" />Nothing is overdue or running over budget.</div>
+          ) : (
+            <div className="tasks">
+              <div className="task th"><span>Task</span><span>Details</span><span>Status</span><span /></div>
+              {items.slice(0, 5).map((x, k) => (
+                <div className="task" key={k}>
+                  <span className="task-n"><i className={"ti lv" + x.lv}><Ic n={x.ic} s={16} /></i><b>{x.title}</b></span>
+                  <span className="task-d">{x.text}</span>
+                  <span><em className={"status lv" + x.lv}>{x.lv === 0 ? "Urgent" : x.lv === 1 ? "Due soon" : "Upcoming"}</em></span>
+                  <span className="task-a">{!ro && x.act && <button className="link" onClick={() => run(x.act)}>{x.act.label}<Ic n="ArrowRight" s={14} /></button>}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Tile>
+
+        <Tile i={9} className="card a-fields">
+          <div className="t-head"><div><h2>Field summary</h2><p>{s.fields.length} fields</p></div><button className="link" onClick={() => go("fields")}>View all</button></div>
+          {s.fields.length === 0 ? <Empty icon="Sprout" title="No fields yet" text="Add your first field." action={!ro && <button className="btn" onClick={() => open("field")}>Add a field</button>} /> : (
+            <div className="fsum">
+              {s.fields.map((f) => {
+                const c = cycle(f, t);
+                const hv = sumBy(s.harvests.filter((h) => h.fieldId === f.id), (h) => sumBy(GKEYS, (k) => +h.grades[k]));
+                return (
+                  <button key={f.id} className="fs-row" onClick={() => openField(f.id)}>
+                    <span className="fs-i" style={{ "--fc": c.color } as any}><Ic n={c.state === "harvested" ? "PackageCheck" : c.state === "ready" ? "Package" : "Sprout"} s={17} /></span>
+                    <span className="fs-t"><b>{f.name}</b><small>{c.label}{c.state === "growing" ? ` · day ${c.dap}` : ""}</small></span>
+                    <span className="fs-p">
+                      {c.state === "growing" ? <span className="fs-bar"><i style={{ width: `${Math.round(c.pct * 100)}%`, background: c.color }} /></span> : null}
+                      <b>{hv ? tn(hv) : c.state === "growing" ? `${Math.round(c.pct * 100)}%` : U.ar(f.area)}</b>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Tile>
+
+        <Tile i={10} className="card flush a-feed">
+          <div className="t-head pad-h"><div><h2>Latest from the farm</h2><p>Live log of work in the field</p></div><button className="link" onClick={() => go("activity")}>See all</button></div>
+          {recent.length === 0 ? <p className="mut pad-h">Nothing logged yet.</p> : <div className="feed">{recent.map((a) => <ActItem key={a.id} a={a} />)}</div>}
+        </Tile>
+
+        <Tile i={11} className="card a-spend">
+          <div className="t-head"><div><h2>Where the money went</h2><p>Season to date</p></div><button className="link" onClick={() => go("money")}>Details</button></div>
+          <div className="spend">
+            <Donut parts={parts} total={d.cost} fmt={fmt} size={168} />
             <div className="legend-list">
-              {parts.filter((p) => p.v > 0).sort((a, b) => b.v - a.v).slice(0, 6).map((p) => (
+              {parts.filter((p) => p.v > 0).sort((a, b) => b.v - a.v).slice(0, 5).map((p) => (
                 <div key={p.id}><i style={{ background: p.c }} /><span>{p.name}</span><b>{fmt(p.v)}</b></div>
               ))}
               {d.cost === 0 && <p className="mut">No costs logged yet.</p>}
             </div>
           </div>
-          <div className="card">
-            <SecHead title="Cash balance" sub="Last 12 weeks" />
-            <AreaLine points={trend} fmt={fmt} height={170} label="Cash balance over the last 12 weeks" />
-          </div>
-          <div className="card mini-sales">
-            <SecHead title="Sales" />
-            <div className="ms-row"><span>Invoiced</span><b>{fmt(d.revenue)}</b></div>
-            <div className="ms-row"><span>Received</span><b>{fmt(d.paid)}</b></div>
-            <div className="ms-row"><span>Delivered</span><b>{tn(d.deliveredT)}</b></div>
-            <div className="ms-row"><span>Average price</span><b>{d.avgPrice ? `${fmt(d.avgPrice)}/t` : "–"}</b></div>
-            {d.overdueList.length > 0 && <p className="ms-warn"><Ic n="AlertTriangle" s={15} />{fmt(sumBy(d.overdueList, dVal))} overdue</p>}
-          </div>
-        </aside>
+        </Tile>
+
+        <Tile i={12} className="card a-time">
+          <div className="t-head"><div><h2>Season timeline</h2><p>Growth stages across every field</p></div></div>
+          {s.fields.length === 0 ? <p className="mut">No fields yet.</p> : <Timeline fields={s.fields} onOpen={openField} />}
+        </Tile>
       </div>
     </>
   );
@@ -176,12 +246,12 @@ export function Timeline({ fields, onOpen }) {
       <div className="tl-axis">
         {ticks.map((k, i) => <span key={i} style={{ left: `${k.x}%` }}>{k.label}</span>)}
       </div>
-      {rows.map(({ f, c, end: e }) => (
+      {rows.map(({ f, c, end: e }, i) => (
         <button className="tl-row" key={f.id} onClick={() => onOpen(f.id)}>
           <div className="tl-lab"><b>{f.name}</b><span>{c.label}{c.state === "growing" ? ` · day ${c.dap}` : ""}</span></div>
           <div className="tl-lane">
-            {ticks.map((k, i) => <u key={i} className="tl-tick" style={{ left: `${k.x}%` }} />)}
-            <div className="tl-bar" style={{ left: `${pos(f.planted)}%`, width: `${pos(e) - pos(f.planted)}%` }}><StageSegments c={c} /></div>
+            {ticks.map((k, j) => <u key={j} className="tl-tick" style={{ left: `${k.x}%` }} />)}
+            <div className="tl-bar" style={{ left: `${pos(f.planted)}%`, width: `${pos(e) - pos(f.planted)}%`, animationDelay: `${i * 80}ms` }}><StageSegments c={c} /></div>
             <u className="tl-today" style={{ left: `${todayX}%` }} />
           </div>
         </button>

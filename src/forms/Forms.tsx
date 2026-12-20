@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Ic, uid, today, addDays, fmtDate, tn, sumBy, seed, emptyState, GKEYS, SKEYS, GCOL, CAT_PAL, ICONS, ROLES, CURRENCIES, VARIETIES, HA_PER_ACRE } from "../lib/model";
+import { Ic, uid, today, addDays, fmtDate, tn, sumBy, seed, emptyState, GKEYS, SKEYS, GCOL, CAT_PAL, ICONS, ROLES, CURRENCIES, VARIETIES, HA_PER_ACRE, locOf } from "../lib/model";
 import { useApp } from "../context";
 import { Sheet, Fld, PhotoPick } from "../components/ui";
 
@@ -437,13 +437,13 @@ export function GradesEditor() {
 
 export function Settings() {
   const { s, update, close, open } = useApp();
-  const [m, setM] = useState({ ...s.meta });
+  const [m, setM] = useState({ ...s.meta, loc: locOf(s.meta), owner: s.meta.owner || "" });
   const apply = (msg) => {
     const toHa = m.unit === "ha" && s.meta.unit !== "ha", toAc = m.unit !== "ha" && s.meta.unit === "ha";
     const factor = toHa ? HA_PER_ACRE : toAc ? 1 / HA_PER_ACRE : 1;
     update((st) => ({
       ...st,
-      meta: { ...st.meta, ...m, terms: parseInt(m.terms, 10) || 0, sprayDays: parseInt(m.sprayDays, 10) || 10, yieldTarget: parseFloat(m.yieldTarget) || 0, fallbackPrice: parseFloat(m.fallbackPrice) || 0, farm: (m.farm || "").trim() || "My farm" },
+      meta: { ...st.meta, ...m, terms: parseInt(m.terms, 10) || 0, sprayDays: parseInt(m.sprayDays, 10) || 10, yieldTarget: parseFloat(m.yieldTarget) || 0, fallbackPrice: parseFloat(m.fallbackPrice) || 0, farm: (m.farm || "").trim() || "My farm", owner: (m.owner || "").trim() },
       fields: factor === 1 ? st.fields : st.fields.map((f) => ({ ...f, area: Math.round(f.area * factor * 100) / 100 })),
     }), msg);
   };
@@ -481,7 +481,11 @@ export function Settings() {
         <button onClick={() => nav("types")}><div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n="ClipboardList" /></div><div><b>Work types</b><small>The jobs you log, and their icons</small></div><Ic n="ChevronRight" s={18} /></button>
         <button onClick={() => nav("grades")}><div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n="Scale" /></div><div><b>Size grades</b><small>Match the names your buyers use</small></div><Ic n="ChevronRight" s={18} /></button>
       </div>
-      <Fld label="Farm name" id="s-f"><input id="s-f" value={m.farm} onChange={(e) => setM({ ...m, farm: e.target.value })} /></Fld>
+      <div className="two">
+        <Fld label="Farm name" id="s-f"><input id="s-f" value={m.farm} onChange={(e) => setM({ ...m, farm: e.target.value })} /></Fld>
+        <Fld label="Your name (optional)" id="s-o"><input id="s-o" value={m.owner} placeholder="Shown in the greeting" onChange={(e) => setM({ ...m, owner: e.target.value })} /></Fld>
+      </div>
+      <LocationPicker loc={m.loc} onChange={(loc) => setM({ ...m, loc })} />
       <div className="two">
         <Fld label="Currency" id="s-c"><select id="s-c" value={m.cur} onChange={(e) => setM({ ...m, cur: e.target.value })}>{CURRENCIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Fld>
         <Fld label="Land measurement" id="s-u"><select id="s-u" value={m.unit} onChange={(e) => changeUnit(e.target.value)}><option value="acre">Acres</option><option value="ha">Hectares</option></select></Fld>
@@ -510,5 +514,39 @@ export function Settings() {
         <p className="hint">Clearing keeps your categories, work types and settings. You can undo right after.</p>
       </div>
     </Sheet>
+  );
+}
+
+/* farm location for live weather (Open-Meteo geocoding, no key needed) */
+function LocationPicker({ loc, onChange }) {
+  const [q, setQ] = useState("");
+  const [res, setRes] = useState([]);
+  const [st, setSt] = useState("");
+  useEffect(() => {
+    const n = q.trim();
+    if (n.length < 2) { setRes([]); return; }
+    const id = setTimeout(() => {
+      setSt("loading");
+      fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(n)}&count=6&language=en&format=json`)
+        .then((r) => r.json())
+        .then((j) => { setRes(j.results || []); setSt(""); })
+        .catch(() => setSt("error"));
+    }, 350);
+    return () => clearTimeout(id);
+  }, [q]);
+  return (
+    <div className="fld"><label htmlFor="s-loc">Farm location (for live weather)</label>
+      {loc && <div className="loc-now"><Ic n="MapPin" s={16} /><span>{loc.name}</span><button className="link" onClick={() => onChange(null)}>Turn off</button></div>}
+      <div className="search"><Ic n="Search" s={18} /><input id="s-loc" type="search" value={q} placeholder={loc ? "Search to change town or district" : "Search for your town or district"} onChange={(e) => setQ(e.target.value)} /></div>
+      {st === "error" && <p className="hint">Can’t reach the location service right now.</p>}
+      {res.length > 0 && (
+        <div className="loc-res">
+          {res.map((r) => {
+            const name = [r.name, r.admin1, r.country].filter(Boolean).join(", ");
+            return <button key={r.id} onClick={() => { onChange({ name: `${r.name}, ${r.country}`, lat: r.latitude, lon: r.longitude }); setQ(""); setRes([]); }}><Ic n="MapPin" s={15} />{name}</button>;
+          })}
+        </div>
+      )}
+    </div>
   );
 }
