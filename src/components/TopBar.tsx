@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Ic, today, attention, cycle, fmtDate, dVal, typeOfIn } from "../lib/model";
 import { useApp } from "../context";
+import { useRunAction } from "./records";
+import { NAV } from "../nav";
 
 function useOutside(ref, on, active) {
   useEffect(() => {
@@ -15,7 +17,7 @@ function useOutside(ref, on, active) {
 
 /* ---------------- global search ---------------- */
 export function Search({ mobile = false, onDone = null }) {
-  const { s, fmt, go, openField, open, ro, setSub } = useApp();
+  const { s, fmt, go, openField, open, ro } = useApp();
   const [q, setQ] = useState("");
   const [on, setOn] = useState(mobile);
   const [hi, setHi] = useState(0);
@@ -33,12 +35,12 @@ export function Search({ mobile = false, onDone = null }) {
     const n = q.trim().toLowerCase();
     if (!n) return [];
     const out = [];
-    const pages = [["today", "Dashboard", "LayoutDashboard"], ["fields", "Fields", "Sprout"], ["activity", "Activity", "ClipboardList"], ["harvest", "Harvest & sales", "Package"], ["money", "Money", "Wallet"], ["reports", "Reports", "FileBarChart"]];
-    pages.filter(([, l]) => l.toLowerCase().includes(n)).forEach(([k, l, i]) => out.push({ g: "Pages", ic: i, t: l, sub: "Go to page", run: () => go(k) }));
+    NAV.flatMap((m) => [[m.k, m.label, m.ic, m.label], ...(m.subs || []).map(([sk, sl]) => [`${m.k}/${sk}`, sl, m.ic, m.label])]).filter(([, l, , p]) => `${l} ${p}`.toLowerCase().includes(n)).slice(0, 5)
+      .forEach(([k, l, i, p]) => out.push({ g: "Pages", ic: i, t: l, sub: l === p ? "Go to module" : `In ${p}`, run: () => go(k) }));
     s.fields.filter((f) => `${f.name} ${f.variety}`.toLowerCase().includes(n)).forEach((f) => out.push({ g: "Fields", ic: "Sprout", t: f.name, sub: `${cycle(f, t).label} · ${f.variety || ""}`, run: () => openField(f.id) }));
     [...new Set(s.deliveries.map((x) => x.buyer))].filter((b: string) => b.toLowerCase().includes(n)).forEach((b) => {
       const v = s.deliveries.filter((x) => x.buyer === b);
-      out.push({ g: "Buyers", ic: "Truck", t: b, sub: `${v.length} deliveries · ${fmt(v.reduce((a, x) => a + dVal(x), 0))}`, run: () => { setSub("deliveries"); go("harvest"); } });
+      out.push({ g: "Buyers", ic: "Truck", t: b, sub: `${v.length} deliveries · ${fmt(v.reduce((a, x) => a + dVal(x), 0))}`, run: () => go("production/deliveries") });
     });
     [...s.acts].sort((a, b) => b.date.localeCompare(a.date)).filter((a) => `${typeOfIn(s, a.type).name} ${a.note}`.toLowerCase().includes(n)).slice(0, 6).forEach((a) => {
       const f = a.fieldId ? s.fields.find((x) => x.id === a.fieldId) : null;
@@ -82,29 +84,22 @@ export function Search({ mobile = false, onDone = null }) {
 
 /* ---------------- notifications ---------------- */
 export function Bell() {
-  const { s, d, fmt, go, open, ro, setSub } = useApp();
+  const { s, d, fmt, go } = useApp();
   const [on, setOn] = useState(false);
   const box = useRef(null);
   useOutside(box, () => setOn(false), on);
   const items = useMemo(() => attention(s, d, today(), fmt), [s, d]);
-  const run = (a) => {
-    setOn(false);
-    if (!a) return;
-    if (a.kind === "activity" && !ro) open("activity", { preset: { type: a.type, fieldIds: [a.id] } });
-    else if (a.kind === "harvest" && !ro) open("harvest", { preset: { fieldId: a.id } });
-    else if (a.kind === "deliveries") { setSub("deliveries"); go("harvest"); }
-    else if (a.kind === "money") go("money");
-    else go("today");
-  };
+  const runAct = useRunAction();
+  const run = (a) => { setOn(false); runAct(a); };
   return (
     <div className="bell" ref={box}>
       <button className="icon-btn round" onClick={() => setOn(!on)} aria-label={`Notifications, ${items.length}`} aria-expanded={on}>
-        <Ic n="Bell" s={19} />
+        <Ic n="Bell" s={20} />
         {items.length > 0 && <span className="bell-dot">{items.length}</span>}
       </button>
       {on && (
         <div className="pop bell-pop">
-          <div className="pop-head"><b>Notifications</b><span>{items.length} active</span></div>
+          <div className="pop-head"><b>Notifications</b><button className="link" onClick={() => { setOn(false); go("operations/tasks"); }}>All tasks</button></div>
           {items.length === 0 ? <p className="pop-empty"><Ic n="CircleCheck" s={16} /> You’re all caught up.</p> : items.map((x, i) => (
             <button key={i} className="pop-row" onClick={() => run(x.act)}>
               <span className={"pop-i lv" + x.lv}><Ic n={x.ic} s={16} /></span>
@@ -119,7 +114,7 @@ export function Bell() {
 
 /* ---------------- profile ---------------- */
 export function Profile({ ro, setRo }) {
-  const { s, open } = useApp();
+  const { s, go } = useApp();
   const [on, setOn] = useState(false);
   const box = useRef(null);
   useOutside(box, () => setOn(false), on);
@@ -143,7 +138,7 @@ export function Profile({ ro, setRo }) {
             <span className="pop-i"><Ic n="Eye" s={16} /></span><span className="pop-t"><b>Shareholder</b><small>Read-only, for investors</small></span>{ro && <Ic n="Check" s={16} className="pop-k on" />}
           </button>
           <div className="pop-sep" />
-          <button className="pop-row" onClick={() => { setOn(false); open("settings"); }}><span className="pop-i"><Ic n="Settings" s={16} /></span><span className="pop-t"><b>Settings</b></span></button>
+          <button className="pop-row" onClick={() => { setOn(false); go("settings"); }}><span className="pop-i"><Ic n="Settings" s={16} /></span><span className="pop-t"><b>Settings</b></span></button>
         </div>
       )}
     </div>

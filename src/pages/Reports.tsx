@@ -1,17 +1,20 @@
 import { useMemo, useState } from "react";
 import { Ic, fmtDate, tn } from "../lib/model";
 import { useApp } from "../context";
-import { PageHead, Kpi, SecHead, Badge, Empty } from "../components/ui";
+import { PageHead, Kpi, Panel, Badge, Empty, Seg } from "../components/ui";
 import { Columns, AreaLine, BarList, StackBar, Legend } from "../components/charts";
 import { PERIODS, PeriodKind, buildReport, highlights, pctChange, relativeName } from "../lib/reports";
 import { catColorAt } from "../lib/format";
 
-const IN_C = "var(--brand)";
-const OUT_C = "#f2a600";
+const IN_C = "var(--c-rev)";
+const OUT_C = "var(--c-exp)";
 
+/* =====================================================================
+   Reports: stakeholder reporting by period, with PDF / CSV / print.
+   ===================================================================== */
 export default function Reports() {
   const { s, fmt, U, grades, typeOf, toastMsg } = useApp();
-  const [kind, setKind] = useState<PeriodKind>("weekly");
+  const [kind, setKind] = useState<PeriodKind>("monthly");
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState("");
   const [allLog, setAllLog] = useState(false);
@@ -24,14 +27,14 @@ export default function Reports() {
     try {
       const m = await import("../lib/exporters");
       m.downloadPdf(s, r);
-      toastMsg && toastMsg("PDF report downloaded");
+      toastMsg("PDF report downloaded");
     } catch (e) {
       console.error(e);
-      toastMsg && toastMsg("Could not create the PDF. Try Print instead.");
+      toastMsg("Could not create the PDF. Try Print instead.");
     }
     setBusy("");
   };
-  const csv = async () => { const m = await import("../lib/exporters"); m.downloadCsv(s, r); toastMsg && toastMsg("Spreadsheet downloaded"); };
+  const csv = async () => { const m = await import("../lib/exporters"); m.downloadCsv(s, r); toastMsg("Spreadsheet downloaded"); };
 
   const { cur, prev } = r;
   const unit = PERIODS.find((p) => p[0] === kind)[2].toLowerCase();
@@ -39,46 +42,44 @@ export default function Reports() {
   const typeRows = r.byType.slice(0, 8).map((x) => ({ id: x.id, name: x.name, v: x.n, sub: x.cost ? `${fmt(x.cost)} · ${x.workers} worker-days` : x.workers ? `${x.workers} worker-days` : null }));
   const gParts = grades.map((g) => ({ name: g.name, v: r.grades[g.k] || 0, c: g.c }));
   const log = [...cur.acts].sort((a, b) => b.date.localeCompare(a.date));
-  const balPts = r.buckets.map((b) => ({ label: b.label, tipLabel: b.start === b.end ? fmtDate(b.start) : `${fmtDate(b.start)} – ${fmtDate(b.end)}`, v: b.balance }));
-  const colData = r.buckets.map((b) => ({ ...b, tipLabel: b.start === b.end ? fmtDate(b.start) : `${fmtDate(b.start)} – ${fmtDate(b.end)}` }));
+  const tipL = (b) => (b.start === b.end ? fmtDate(b.start) : `${fmtDate(b.start)} – ${fmtDate(b.end)}`);
+  const balPts = r.buckets.map((b) => ({ label: b.label, tipLabel: tipL(b), v: b.balance }));
+  const colData = r.buckets.map((b) => ({ ...b, tipLabel: tipL(b) }));
   const nothing = cur.jobs === 0 && cur.invoiced === 0 && cur.received === 0 && cur.gross === 0 && cur.capitalIn === 0;
 
   return (
     <div className="reports">
-      <PageHead title="Reports" sub="Farm performance for stakeholders, ready to download and share" />
+      <PageHead eyebrow="Reports" title="Stakeholder reports" sub="Farm performance by period, ready to download and share">
+        <Seg value={kind} onChange={pick} options={PERIODS.map(([k, l]) => [k, l])} label="Report period" />
+      </PageHead>
 
-      <div className="rp-bar no-print">
-        <div className="seg scrollx" role="tablist" aria-label="Report period">
-          {PERIODS.map(([k, l]) => <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => pick(k)}>{l}</button>)}
-        </div>
-      </div>
-
-      <div className="rp-head">
-        <div className="rp-nav no-print-hide">
-          <button className="icon-btn bordered no-print" onClick={() => setOffset(offset - 1)} aria-label={`Previous ${unit}`}><Ic n="ChevronLeft" /></button>
-          <div className="rp-label">
-            <small>{relativeName(kind, offset)}{r.toDate ? " · to date" : ""}</small>
-            <b>{r.label}</b>
-            {(kind === "monthly" || kind === "quarterly" || kind === "yearly") && <span>{fmtDate(r.start)} – {fmtDate(r.end)}</span>}
+      <section className="panel">
+        <div className="rp-head">
+          <div className="rp-nav">
+            <button className="icon-btn bordered no-print" onClick={() => setOffset(offset - 1)} aria-label={`Previous ${unit}`}><Ic n="ChevronLeft" /></button>
+            <div className="rp-label">
+              <small>{relativeName(kind, offset)}{r.toDate ? " · to date" : ""}</small>
+              <b>{r.label}</b>
+              {(kind === "monthly" || kind === "quarterly" || kind === "yearly") && <span>{fmtDate(r.start)} – {fmtDate(r.end)}</span>}
+            </div>
+            <button className="icon-btn bordered no-print" onClick={() => setOffset(offset + 1)} disabled={offset >= 0} aria-label={`Next ${unit}`}><Ic n="ChevronRight" /></button>
           </div>
-          <button className="icon-btn bordered no-print" onClick={() => setOffset(offset + 1)} disabled={offset >= 0} aria-label={`Next ${unit}`}><Ic n="ChevronRight" /></button>
+          <div className="rp-dl no-print">
+            <button className="btn" onClick={pdf} disabled={!!busy}><Ic n={busy === "pdf" ? "Loader2" : "FileDown"} s={18} className={busy === "pdf" ? "spin" : ""} />PDF</button>
+            <button className="btn secondary" onClick={csv}><Ic n="Sheet" s={18} />Excel</button>
+            <button className="btn secondary" onClick={() => window.print()}><Ic n="Printer" s={18} />Print</button>
+          </div>
         </div>
-        <div className="rp-dl no-print">
-          <button className="btn" onClick={pdf} disabled={!!busy}><Ic n={busy === "pdf" ? "Loader2" : "FileDown"} s={18} className={busy === "pdf" ? "spin" : ""} />PDF</button>
-          <button className="btn ghost" onClick={csv}><Ic n="Sheet" s={18} />Excel (CSV)</button>
-          <button className="btn ghost" onClick={() => window.print()}><Ic n="Printer" s={18} />Print</button>
-        </div>
-      </div>
-      <p className="print-only rp-print-h">{s.meta.farm} · {PERIODS.find((p) => p[0] === kind)[1]} report · {r.label}</p>
+      </section>
+      <p className="print-only">{s.meta.farm} · {PERIODS.find((p) => p[0] === kind)[1]} report · {r.label}</p>
 
-      <div className="card hl">
-        <SecHead title="Highlights" sub={`Compared with ${r.prevLabel}${r.toDate ? ` (first ${r.days} ${r.days === 1 ? "day" : "days"})` : ""}`} />
+      <Panel className="hl sec" title="Highlights" sub={`Compared with ${r.prevLabel}${r.toDate ? ` (first ${r.days} ${r.days === 1 ? "day" : "days"})` : ""}`}>
         <ul>
           {hl.map((h, i) => <li key={i} className={h.tone}><Ic n={h.tone === "bad" ? "AlertCircle" : h.tone === "warn" ? "AlertTriangle" : h.tone === "good" ? "CircleCheck" : "Info"} s={17} /><span>{h.text}</span></li>)}
         </ul>
-      </div>
+      </Panel>
 
-      <div className="kgrid">
+      <div className="kpis k8" style={{ marginTop: "var(--gap)" }}>
         <Kpi icon="Wallet" label="Money spent" value={fmt(cur.spent)} delta={pctChange(cur.spent, prev.spent)} upGood={false} sub={`vs ${fmt(prev.spent)}`} />
         <Kpi icon="Receipt" label="Sales invoiced" value={fmt(cur.invoiced)} delta={pctChange(cur.invoiced, prev.invoiced)} sub={`vs ${fmt(prev.invoiced)}`} />
         <Kpi icon="HandCoins" label="Cash received" value={fmt(cur.received)} delta={pctChange(cur.received, prev.received)} sub={cur.capitalIn ? `+ ${fmt(cur.capitalIn)} capital` : `vs ${fmt(prev.received)}`} />
@@ -89,74 +90,65 @@ export default function Reports() {
         <Kpi icon="Users" label="Worker-days" value={String(cur.workerDays)} delta={pctChange(cur.workerDays, prev.workerDays)} sub={`vs ${prev.workerDays}`} />
       </div>
 
-      {nothing && <div className="card"><Empty icon="CalendarX" title="Nothing recorded in this period" text="Pick another period, or log some work to see it here." /></div>}
+      {nothing && <div className="panel sec"><Empty icon="CalendarX" title="Nothing recorded in this period" text="Pick another period, or log some work to see it here." /></div>}
 
-      <div className="cols">
-        <div className="card">
-          <SecHead title="Money in and out" sub={kind === "yearly" ? "By month" : kind === "weekly" || kind === "biweekly" ? "By day" : "By week"} />
+      <div className="grid g2 sec">
+        <Panel title="Money in and out" sub={kind === "yearly" ? "By month" : kind === "weekly" || kind === "biweekly" ? "By day" : "By week"}>
           <Legend items={[{ name: "Received (sales + capital)", c: IN_C }, { name: "Spent", c: OUT_C }]} />
+          <div style={{ height: 12 }} />
           <Columns data={colData} series={[{ key: "received", name: "Received", c: IN_C }, { key: "spent", name: "Spent", c: OUT_C }]} fmt={fmt} label="Money received and spent in this period" />
-        </div>
-        <div className="card">
-          <SecHead title="Cash balance" sub={`${fmt(r.openBal)} → ${fmt(r.closeBal)}`} />
-          <AreaLine points={balPts} fmt={fmt} height={244} label="Cash balance through the period" />
-        </div>
+        </Panel>
+        <Panel title="Cash balance" sub={`${fmt(r.openBal)} → ${fmt(r.closeBal)}`}>
+          <AreaLine points={balPts} fmt={fmt} height={262} color="var(--c-cash)" name="Cash balance" label="Cash balance through the period" />
+        </Panel>
       </div>
 
-      <div className="cols">
-        <div className="card">
-          <SecHead title="Spending by category" sub={fmt(cur.spent)} />
+      <div className="grid g2 sec">
+        <Panel title="Spending by category" sub={fmt(cur.spent)}>
           {catRows.length ? <BarList rows={catRows} fmt={fmt} /> : <p className="mut">No spending in this period.</p>}
-        </div>
-        <div className="card">
-          <SecHead title="Work done" sub={`${cur.jobs} jobs`} />
+        </Panel>
+        <Panel title="Work done" sub={`${cur.jobs} jobs`}>
           {typeRows.length ? <BarList rows={typeRows} fmt={(n) => `${n}×`} /> : <p className="mut">No work logged in this period.</p>}
-        </div>
+        </Panel>
       </div>
 
       {(cur.gross > 0 || r.byBuyer.length > 0) && (
-        <div className="cols">
-          <div className="card">
-            <SecHead title="Harvest by size" sub={tn(cur.gross)} />
-            {cur.gross > 0 ? <><StackBar parts={gParts} fmt={tn} /><Legend items={gParts.filter((g) => g.v > 0).map((g) => ({ name: `${g.name} · ${tn(g.v)}`, c: g.c }))} /></> : <p className="mut">No harvest in this period.</p>}
-          </div>
-          <div className="card">
-            <SecHead title="Sales by buyer" sub={fmt(cur.invoiced)} />
+        <div className="grid g2 sec">
+          <Panel title="Harvest by size" sub={tn(cur.gross)}>
+            {cur.gross > 0 ? <><StackBar parts={gParts} fmt={tn} lg /><Legend items={gParts.filter((g) => g.v > 0).map((g) => ({ name: `${g.name} · ${tn(g.v)}`, c: g.c }))} /></> : <p className="mut">No harvest in this period.</p>}
+          </Panel>
+          <Panel title="Sales by buyer" sub={fmt(cur.invoiced)} flush>
             {r.byBuyer.length ? (
               <div className="tbl-wrap"><table className="tbl">
                 <thead><tr><th>Buyer</th><th className="r">Tonnes</th><th className="r">Invoiced</th><th className="r">Unpaid</th></tr></thead>
                 <tbody>{r.byBuyer.map((b) => <tr key={b.buyer}><td>{b.buyer}<small>{b.loads} {b.loads === 1 ? "load" : "loads"}</small></td><td className="r">{tn(b.t)}</td><td className="r">{fmt(b.v)}</td><td className="r">{b.unpaid ? fmt(b.unpaid) : "–"}</td></tr>)}</tbody>
               </table></div>
-            ) : <p className="mut">No deliveries in this period.</p>}
-          </div>
+            ) : <p className="mut" style={{ padding: "8px 22px 18px" }}>No deliveries in this period.</p>}
+          </Panel>
         </div>
       )}
 
-      <section>
-        <SecHead title="Fields" sub={`Status at ${fmtDate(r.effEnd)}`} />
-        <div className="card flush">
-          <div className="tbl-wrap"><table className="tbl">
-            <thead><tr><th>Field</th><th>Stage</th><th className="r hide-sm">Jobs</th><th className="r">Spent</th><th className="r hide-sm">Last work</th></tr></thead>
-            <tbody>
-              {r.byField.map((x) => (
-                <tr key={x.f.id}>
-                  <td><b>{x.f.name}</b><small>{U.ar(x.f.area)} · {x.f.variety || "–"}</small></td>
-                  <td><Badge color={x.c.color}>{x.c.label}{x.c.state === "growing" ? ` · d${x.c.dap}` : ""}</Badge></td>
-                  <td className="r hide-sm">{x.jobs}</td>
-                  <td className="r">{fmt(x.spent)}</td>
-                  <td className="r hide-sm">{x.last ? fmtDate(x.last) : "–"}</td>
-                </tr>
-              ))}
-              {r.byField.length === 0 && <tr><td colSpan={5} className="mut">No fields yet.</td></tr>}
-            </tbody>
-          </table></div>
-        </div>
-      </section>
+      <Panel className="sec" title="Fields" sub={`Status at ${fmtDate(r.effEnd)}`} flush>
+        <div className="tbl-wrap"><table className="tbl">
+          <thead><tr><th>Field</th><th>Stage</th><th className="r hide-sm">Jobs</th><th className="r">Spent</th><th className="r hide-sm">Last work</th></tr></thead>
+          <tbody>
+            {r.byField.map((x) => (
+              <tr key={x.f.id}>
+                <td><b style={{ fontWeight: 650 }}>{x.f.name}</b><small>{U.ar(x.f.area)} · {x.f.variety || "–"}</small></td>
+                <td><Badge color={x.c.color}>{x.c.label}{x.c.state === "growing" ? ` · d${x.c.dap}` : ""}</Badge></td>
+                <td className="r hide-sm">{x.jobs}</td>
+                <td className="r">{fmt(x.spent)}</td>
+                <td className="r hide-sm">{x.last ? fmtDate(x.last) : "–"}</td>
+              </tr>
+            ))}
+            {r.byField.length === 0 && <tr><td colSpan={5} className="mut">No fields yet.</td></tr>}
+          </tbody>
+        </table></div>
+      </Panel>
 
-      <section>
-        <SecHead title="Activity log" sub={`${log.length} ${log.length === 1 ? "entry" : "entries"}`} />
-        {log.length === 0 ? <p className="mut">No work logged in this period.</p> : (
-          <div className="card flush">
+      <Panel className="sec" title="Activity log" sub={`${log.length} ${log.length === 1 ? "entry" : "entries"}`} flush>
+        {log.length === 0 ? <p className="mut" style={{ padding: "8px 22px 18px" }}>No work logged in this period.</p> : (
+          <>
             {(allLog ? log : log.slice(0, 8)).map((a) => {
               const ty = typeOf(a.type);
               const f = a.fieldId ? s.fields.find((x) => x.id === a.fieldId) : null;
@@ -169,10 +161,10 @@ export default function Reports() {
               );
             })}
             {log.length > 8 && <button className="more no-print" onClick={() => setAllLog(!allLog)}>{allLog ? "Show less" : `Show all ${log.length} entries`}<Ic n={allLog ? "ChevronUp" : "ChevronDown"} s={16} /></button>}
-          </div>
+          </>
         )}
-      </section>
-      <p className="hint c">Generated {new Date().toLocaleString("en-GB")}. All figures come from the records logged in this app.</p>
+      </Panel>
+      <p className="hint c" style={{ marginTop: 24 }}>Generated {new Date().toLocaleString("en-GB")}. All figures come from the records logged in this app.</p>
     </div>
   );
 }

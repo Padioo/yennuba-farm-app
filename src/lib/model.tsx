@@ -1,16 +1,17 @@
 import {
   AlertCircle, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight, BadgeCheck, Ban, Banknote, Bug, CalendarClock, CalendarDays, CalendarX, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, ClipboardList, CloudRain, Download, Droplets, Eye, FileBarChart, FileDown, Flame, Hammer, HandCoins, Hourglass, Info, Landmark, LayoutDashboard, Leaf, Lightbulb, Loader2, Package, PackageCheck, Pencil, Plus, Printer, Receipt, Scale, Scissors, Search, Settings, Sheet, ShieldCheck, Shovel, SprayCan, Sprout, Star, Sun, Tag, Tractor, Trash2, TrendingUp, Truck, Upload, Users, Wallet, Warehouse, Wrench, X,
   Cloud, CloudSun, CloudFog, CloudDrizzle, CloudLightning, Snowflake, MapPin, Wind, Droplet, Bell, User, LogOut, Sparkles, Thermometer, Navigation, RefreshCw, Clock, Gauge, Layers, ArrowUpDown, Command, CornerDownLeft, Moon, Monitor,
+  PanelLeftClose, PanelLeftOpen, LayoutGrid, Boxes, HardHat, ListChecks, Map as MapIcon, BarChart3, Activity, MoreHorizontal, Target, PieChart, ArrowLeftRight, History, Timer, Wheat, CalendarRange, CircleDashed, ArrowDownLeft, Minus, Coins, CheckCheck, Building2, LineChart,
 } from "lucide-react";
 
 /* Only the icons the app uses are bundled (keeps the phone download small). */
-const ICON_MAP: Record<string, any> = { AlertCircle, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight, BadgeCheck, Ban, Banknote, Bug, CalendarClock, CalendarDays, CalendarX, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, ClipboardList, CloudRain, Download, Droplets, Eye, FileBarChart, FileDown, Flame, Hammer, HandCoins, Hourglass, Info, Landmark, LayoutDashboard, Leaf, Lightbulb, Loader2, Package, PackageCheck, Pencil, Plus, Printer, Receipt, Scale, Scissors, Search, Settings, Sheet, ShieldCheck, Shovel, SprayCan, Sprout, Star, Sun, Tag, Tractor, Trash2, TrendingUp, Truck, Upload, Users, Wallet, Warehouse, Wrench, X, Cloud, CloudSun, CloudFog, CloudDrizzle, CloudLightning, Snowflake, MapPin, Wind, Droplet, Bell, User, LogOut, Sparkles, Thermometer, Navigation, RefreshCw, Clock, Gauge, Layers, ArrowUpDown, Command, CornerDownLeft, Moon, Monitor };
+const ICON_MAP: Record<string, any> = { AlertCircle, AlertTriangle, ArrowRight, ArrowUpRight, ArrowDownRight, BadgeCheck, Ban, Banknote, Bug, CalendarClock, CalendarDays, CalendarX, Camera, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, ClipboardList, CloudRain, Download, Droplets, Eye, FileBarChart, FileDown, Flame, Hammer, HandCoins, Hourglass, Info, Landmark, LayoutDashboard, Leaf, Lightbulb, Loader2, Package, PackageCheck, Pencil, Plus, Printer, Receipt, Scale, Scissors, Search, Settings, Sheet, ShieldCheck, Shovel, SprayCan, Sprout, Star, Sun, Tag, Tractor, Trash2, TrendingUp, Truck, Upload, Users, Wallet, Warehouse, Wrench, X, Cloud, CloudSun, CloudFog, CloudDrizzle, CloudLightning, Snowflake, MapPin, Wind, Droplet, Bell, User, LogOut, Sparkles, Thermometer, Navigation, RefreshCw, Clock, Gauge, Layers, ArrowUpDown, Command, CornerDownLeft, Moon, Monitor, PanelLeftClose, PanelLeftOpen, LayoutGrid, Boxes, HardHat, ListChecks, Map: MapIcon, BarChart3, Activity, MoreHorizontal, Target, PieChart, ArrowLeftRight, History, Timer, Wheat, CalendarRange, CircleDashed, ArrowDownLeft, Minus, Coins, CheckCheck, Building2, LineChart };
 
 export const KEY = "yennuba-potato-app-v2";
 /* ---------- utilities ---------- */
 export const Ic = ({ n, s = 20, ...p }: any) => {
   const C = ICON_MAP[n] || Circle;
-  return <C size={s} strokeWidth={1.8} aria-hidden="true" {...p} />;
+  return <C size={s} strokeWidth={1.75} aria-hidden="true" {...p} />;
 };
 export const uid = () => Math.random().toString(36).slice(2, 10);
 export const pad = (n) => String(n).padStart(2, "0");

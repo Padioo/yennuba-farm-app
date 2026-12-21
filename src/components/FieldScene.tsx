@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { Ic, cycle, today, fmtDate, STAGES } from "../lib/model";
-import { useApp } from "../context";
+import { useMemo } from "react";
 
 /* =====================================================================
-   Field spotlight: an illustrated field whose crop grows with the real
+   Field scene: an illustrated field whose crop grows with the real
    growth stage, under a sky that follows the time of day.
    ===================================================================== */
 
@@ -82,55 +80,5 @@ export function Scene({ pct, state }) {
       {state === "harvested" && plants.filter((p) => p.n % 4 === 0).map((p) => <ellipse key={`${p.i}-${p.n}`} cx={p.x} cy={p.y} rx={2.6 * p.sc} ry={1.9 * p.sc} fill="#D9B77A" />)}
       <rect width="400" height="270" fill="url(#sc-shade)" />
     </svg>
-  );
-}
-
-export default function FieldSpotlight() {
-  const { s, U, openField } = useApp();
-  const t = today();
-  const list = useMemo(() => {
-    const order = { ready: 0, growing: 1, planned: 2, harvested: 3 };
-    return s.fields.map((f) => ({ f, c: cycle(f, t) })).sort((a, b) => order[a.c.state] - order[b.c.state] || b.c.pct - a.c.pct);
-  }, [s.fields]);
-  const [i, setI] = useState(0);
-  const [paused, setPaused] = useState(false);
-  useEffect(() => {
-    if (paused || list.length < 2) return;
-    const id = setInterval(() => setI((x) => (x + 1) % list.length), 7000);
-    return () => clearInterval(id);
-  }, [paused, list.length]);
-  if (!list.length) return (
-    <div className="spot empty-spot"><div className="spot-scene"><Scene pct={0} state="planned" /></div><div className="spot-card glass"><b>No fields yet</b><p>Add a field to see it come to life here.</p></div></div>
-  );
-  const { f, c } = list[i % list.length];
-  const health = c.state === "ready" ? "Ready" : c.state === "harvested" ? "Done" : c.state === "planned" ? "Planned" : "Good";
-  return (
-    <div className="spot" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <div className="spot-scene" key={f.id}><Scene pct={c.pct} state={c.state} /></div>
-      <div className="spot-tags">
-        <span className="glass-pill"><i style={{ background: c.color }} />{c.label}</span>
-        {list.length > 1 && (
-          <div className="spot-nav">
-            <button aria-label="Previous field" onClick={() => setI((i - 1 + list.length) % list.length)}><Ic n="ChevronLeft" s={16} /></button>
-            <button aria-label="Next field" onClick={() => setI((i + 1) % list.length)}><Ic n="ChevronRight" s={16} /></button>
-          </div>
-        )}
-      </div>
-      <div className="spot-card glass" key={"c" + f.id}>
-        <div className="spot-h">
-          <div><b>{f.name}</b><small>{U.ar(f.area)} · {f.variety || "Potatoes"}</small></div>
-          <button className="spot-more" onClick={() => openField(f.id)}>Details<Ic n="ArrowUpRight" s={14} /></button>
-        </div>
-        <div className="spot-grid">
-          <div><small>Crop status</small><b>{health}</b></div>
-          <div><small>Planted</small><b>{f.planted ? fmtDate(f.planted) : "–"}</b></div>
-          <div><small>{c.state === "growing" ? "Harvest in" : c.state === "ready" ? "Over by" : "Cycle"}</small><b>{c.state === "growing" ? `${c.left} days` : c.state === "ready" ? `${c.over} days` : `${f.cycle} days`}</b></div>
-        </div>
-        {c.state === "growing" && (
-          <div className="spot-prog"><div style={{ width: `${Math.round(c.pct * 100)}%`, background: `linear-gradient(90deg, ${STAGES[0].c}, ${c.color})` }} /></div>
-        )}
-      </div>
-      {list.length > 1 && <div className="spot-dots">{list.map((x, k) => <button key={x.f.id} aria-label={`Show ${x.f.name}`} className={k === i % list.length ? "on" : ""} onClick={() => setI(k)} />)}</div>}
-    </div>
   );
 }

@@ -98,7 +98,7 @@ function buckets(kind: PeriodKind, start: string, end: string) {
 
 const inR = (d: string, a: string, b: string) => !!d && d >= a && d <= b;
 
-function totals(s: any, start: string, end: string) {
+export function totals(s: any, start: string, end: string) {
   const acts = s.acts.filter((a) => inR(a.date, start, end));
   const hv = s.harvests.filter((h) => inR(h.date, start, end));
   const dl = s.deliveries.filter((x) => inR(x.date, start, end));

@@ -82,43 +82,42 @@ export function WxArt({ kind, night = false }) {
   );
 }
 
-export default function WeatherTile() {
-  const { s, open } = useApp();
+export default function Weather() {
+  const { s, go } = useApp();
   const loc = locOf(s.meta);
   const { wx, state } = useWeather(loc);
-  const now = new Date();
-  const night = now.getHours() < 6 || now.getHours() >= 19;
-  const kind = wx ? wxKind(wx.code) : { k: "partly", label: state === "loading" ? "Loading…" : "Weather" };
+  const h = new Date().getHours();
+  const night = h < 6 || h >= 19;
+  const kind = wx ? wxKind(wx.code) : null;
   const spray = wx ? wx.wind < 15 && wx.rain === 0 && wx.pop < 40 : null;
   return (
-    <div className="wx">
-      <div className="wx-top">
-        <button className="loc-pill" onClick={() => open("settings")} title="Change farm location"><Ic n="MapPin" s={14} />{loc ? loc.name.split(",")[0] : "Set location"}</button>
-        {wx && <span className={"spray-chip " + (spray ? "ok" : "no")} title="Wind under 15 km/h, no rain now and under 40% chance of rain today"><Ic n="SprayCan" s={13} />{spray ? "Good to spray" : "Hold spraying"}</span>}
-      </div>
-      <div className="wx-mid">
-        <div>
-          <p className="wx-day">{now.toLocaleDateString("en-GB", { weekday: "long" })}</p>
-          <p className="wx-date">{now.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>
-        </div>
-        <WxArt kind={kind.k} night={night} />
+    <div className="wx" aria-live="polite">
+      <div className="wx-h">
+        <button className="wx-loc" onClick={() => go("settings")} title="Change farm location"><Ic n="MapPin" s={14} /><span>{loc ? loc.name : "Set farm location"}</span></button>
+        {wx && <span className={"wx-spray" + (spray ? "" : " no")} title="Wind under 15 km/h, no rain now and under 40% chance of rain today"><Ic n="SprayCan" s={13} />{spray ? "Good to spray" : "Hold spraying"}</span>}
       </div>
       {wx ? (
         <>
-          <div className="wx-bot">
-            <div><div className="wx-t">{Math.round(wx.t)}°C</div><small>High {Math.round(wx.hi)}° · Low {Math.round(wx.lo)}°</small></div>
-            <div className="r"><b>{kind.label}</b><small>Feels like {Math.round(wx.feels)}°</small></div>
+          <div className="wx-m">
+            <WxArt kind={kind.k} night={night} />
+            <div className="wx-t">{Math.round(wx.t)}°</div>
+            <div className="wx-c"><b>{kind.label}</b><small>H {Math.round(wx.hi)}° · L {Math.round(wx.lo)}° · feels {Math.round(wx.feels)}°</small></div>
           </div>
-          <div className="wx-stats">
-            <span><Ic n="Droplet" s={14} />{Math.round(wx.hum)}%</span>
-            <span><Ic n="Wind" s={14} />{Math.round(wx.wind)} km/h</span>
-            <span><Ic n="CloudRain" s={14} />{Math.round(wx.pop)}%</span>
+          <div className="wx-g">
+            <div><small><Ic n="Droplet" s={12} />Humidity</small><b>{Math.round(wx.hum)}%</b></div>
+            <div><small><Ic n="CloudRain" s={12} />Rain</small><b>{Math.round(wx.pop)}%</b></div>
+            <div><small><Ic n="Wind" s={12} />Wind</small><b>{Math.round(wx.wind)}<span style={{ fontSize: 11, fontWeight: 600, opacity: 0.7 }}> km/h</span></b></div>
           </div>
         </>
+      ) : !loc ? (
+        <p style={{ fontSize: 14, color: "var(--on-forest-2)" }}>Add your farm’s town in Settings to see live weather and spray conditions.</p>
+      ) : state === "error" ? (
+        <p style={{ fontSize: 14, color: "var(--on-forest-2)" }}>Live weather is unavailable right now. It will refresh when the connection is back.</p>
       ) : (
-        <div className="wx-bot">
-          <div><div className="wx-t muted">--°</div><small>{!loc ? "Add your farm location in Settings" : state === "error" ? "Weather unavailable offline" : "Fetching live weather…"}</small></div>
-        </div>
+        <>
+          <div className="wx-m"><i className="skel" style={{ width: 64, height: 48, borderRadius: 12 }} /><i className="skel" style={{ width: 70, height: 36 }} /><span style={{ flex: 1 }} /><i className="skel" style={{ width: 90, height: 30 }} /></div>
+          <div className="wx-g">{[0, 1, 2].map((k) => <i key={k} className="skel" style={{ height: 46, borderRadius: 10 }} />)}</div>
+        </>
       )}
     </div>
   );
