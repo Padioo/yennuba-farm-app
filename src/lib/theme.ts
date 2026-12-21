@@ -13,7 +13,7 @@ export function applyTheme(pref: ThemePref = getTheme()) {
   const root = document.documentElement;
   root.dataset.theme = dark ? "dark" : "light";
   root.style.colorScheme = dark ? "dark" : "light";
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#090d0b" : "#f3f5f1"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0b0f0d" : "#f6f5f0"));
 }
 
 export function setTheme(pref: ThemePref) {

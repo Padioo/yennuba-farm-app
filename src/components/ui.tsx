@@ -1,33 +1,51 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { Ic, STAGES, cycle, today, sumBy, GKEYS, tn, compress } from "../lib/model";
 import { useApp } from "../context";
 import { Count } from "./fx";
 
-export function Logo({ size = 36 }) {
-  const id = useId().replace(/:/g, "");
+/* =====================================================================
+   Design-system primitives. Every page is built from these.
+   ===================================================================== */
+
+/** Yennuba mark: crop rows running to the horizon under a rising sun */
+export function Logo({ size = 34, light = false }) {
   return (
-    <svg className="logo" width={size} height={size} viewBox="0 0 36 36" aria-hidden="true">
-      <defs>
-        <linearGradient id={`a${id}`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#34D399" /><stop offset=".5" stopColor="#16A34A" /><stop offset="1" stopColor="#0F5F2E" /></linearGradient>
-        <linearGradient id={`b${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#FDE68A" /><stop offset="1" stopColor="#F59E0B" /></linearGradient>
-      </defs>
-      <rect width="36" height="36" rx="11" fill={`url(#a${id})`} />
-      <path d="M8 26c3-9 9-14 20-15-1 9-7 15-15 16" fill="none" stroke="rgba(255,255,255,.35)" strokeWidth="1.5" strokeLinecap="round" />
-      <path d="M10.5 21.5c0-5.3 4-9.3 9.3-9.3 4.4 0 7.5 2.7 7.5 6.6 0 5.8-4.5 9.7-9.7 9.7-4.1 0-7.1-2.8-7.1-7z" fill={`url(#b${id})`} />
-      <circle cx="17" cy="18.5" r="1.2" fill="#9A6B12" /><circle cx="22" cy="21.8" r="1.2" fill="#9A6B12" /><circle cx="17.6" cy="24.4" r="1" fill="#9A6B12" />
+    <svg className="logo" width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
+      <rect width="40" height="40" rx="11" fill={light ? "rgba(255,255,255,.12)" : "#0f3d2e"} />
+      <circle cx="20" cy="17.5" r="5.4" fill="#e9b949" />
+      <rect x="5" y="20.6" width="30" height="16" fill={light ? "#0f3d2e" : "#0f3d2e"} />
+      <g fill="none" stroke="#7fd8a3" strokeWidth="2.2" strokeLinecap="round">
+        <path d="M18.6 23.6 L11.5 33.5" />
+        <path d="M21.4 23.6 L28.5 33.5" />
+        <path d="M16.4 23.4 L6 30.6" opacity=".5" />
+        <path d="M23.6 23.4 L34 30.6" opacity=".5" />
+        <path d="M20 23.8 V34" />
+      </g>
+      <path d="M7.5 21.4h25" stroke="#cfe9d9" strokeWidth="1.5" strokeLinecap="round" />
     </svg>
   );
 }
 
-export const Seg = ({ value, onChange, options, full = false }) => (
-  <div className={"seg" + (full ? " full" : "")} role="tablist">
+export const Seg = ({ value, onChange, options, full = false, label = "Options" }) => (
+  <div className={"seg" + (full ? " full" : "")} role="tablist" aria-label={label}>
     {options.map(([k, l]) => <button key={k} role="tab" aria-selected={value === k} className={value === k ? "on" : ""} onClick={() => onChange(k)}>{l}</button>)}
   </div>
 );
 
-export const PageHead = ({ title, sub = null, children = null }) => (
+/** page-level sub navigation (underline tabs, sticky under the top bar) */
+export const Tabs = ({ value, onChange, items }) => (
+  <nav className="tabs no-print" aria-label="Sections">
+    {items.map(([k, l, n, tone]) => (
+      <button key={k} className={value === k ? "on" : ""} aria-current={value === k ? "page" : undefined} onClick={() => onChange(k)}>
+        {l}{n ? <span className={"count" + (tone ? " " + tone : "")}>{n}</span> : null}
+      </button>
+    ))}
+  </nav>
+);
+
+export const PageHead = ({ title, sub = null, eyebrow = null, children = null }) => (
   <div className="phead">
-    <div className="phead-t"><h1>{title}</h1>{sub && <p>{sub}</p>}</div>
+    <div className="phead-t">{eyebrow && <p className="eyebrow">{eyebrow}</p>}<h1>{title}</h1>{sub && <p className="sub">{sub}</p>}</div>
     {children && <div className="phead-a">{children}</div>}
   </div>
 );
@@ -36,22 +54,32 @@ export const SecHead = ({ title, sub = null, children = null }) => (
   <div className="sec-h"><div><h2>{title}</h2>{sub && <p>{sub}</p>}</div>{children}</div>
 );
 
-/** stat tile: label, value, optional delta (signed fraction) and footnote */
+/** a surface with an optional title row */
+export function Panel({ title = null, sub = null, action = null, children, flush = false, className = "", footer = null }) {
+  return (
+    <section className={"panel " + className}>
+      {(title || action) && <div className="panel-h"><div>{title && <h3>{title}</h3>}{sub && <p>{sub}</p>}</div>{action && <div className="act">{action}</div>}</div>}
+      <div className={"panel-b" + (flush ? " flush" : "")}>{children}</div>
+      {footer && <div className="panel-f">{footer}</div>}
+    </section>
+  );
+}
+
+export function Delta({ v, upGood = true, flatLabel = "0%" }) {
+  if (v === undefined) return null;
+  if (v === null) return <span className="delta flat">New</span>;
+  if (Math.abs(v) < 0.005) return <span className="delta flat">{flatLabel}</span>;
+  const good = v > 0 === upGood;
+  return <span className={"delta " + (good ? "up" : "down")}><Ic n={v > 0 ? "ArrowUpRight" : "ArrowDownRight"} s={13} />{Math.abs(Math.round(v * 100))}%</span>;
+}
+
+/** one KPI cell (use inside .kpis) */
 export function Kpi({ label, value, sub = null, tone = "", icon = null, delta = undefined, upGood = true, children = null }) {
-  let dEl = null;
-  if (delta !== undefined) {
-    if (delta === null) dEl = <span className="delta flat">New</span>;
-    else if (Math.abs(delta) < 0.005) dEl = <span className="delta flat">No change</span>;
-    else {
-      const good = delta > 0 === upGood;
-      dEl = <span className={"delta " + (good ? "up" : "down")}><Ic n={delta > 0 ? "ArrowUpRight" : "ArrowDownRight"} s={13} />{Math.abs(Math.round(delta * 100))}%</span>;
-    }
-  }
   return (
     <div className="kpi">
-      <div className="kpi-h"><span className="kl">{label}</span>{icon && <span className="kpi-i"><Ic n={icon} s={18} /></span>}</div>
-      <div className={"kv " + tone}>{typeof value === "string" ? <Count text={value} /> : value}</div>
-      {(sub || dEl) && <div className="ks">{dEl}{sub && <span>{sub}</span>}</div>}
+      <div className="kl">{icon && <Ic n={icon} s={16} />}<span>{label}</span></div>
+      <div className={"kv " + tone} title={typeof value === "string" ? value : undefined}>{typeof value === "string" ? <Count text={value} /> : value}</div>
+      {(sub || delta !== undefined) && <div className="ks"><Delta v={delta} upGood={upGood} flatLabel="No change" />{sub && <span>{sub}</span>}</div>}
       {children}
     </div>
   );
@@ -80,17 +108,31 @@ export function Sheet({ title, onClose, children, footer = null, wide = false })
   );
 }
 
+/** destructive action that asks once before it runs */
+export function ConfirmButton({ label, question, confirmLabel = "Yes, delete", onConfirm, icon = "Trash2", className = "btn danger wide" }) {
+  const [ask, setAsk] = useState(false);
+  if (!ask) return <button className={className} onClick={() => setAsk(true)}><Ic n={icon} s={16} />{label}</button>;
+  return (
+    <div className="confirm" role="alertdialog" aria-label={question}>
+      <p>{question}</p>
+      <div className="two"><button className="btn secondary sm" onClick={() => setAsk(false)}>Cancel</button><button className="btn danger solid sm" onClick={onConfirm}>{confirmLabel}</button></div>
+    </div>
+  );
+}
+
 export const Fld = ({ label, hint = null, children, id = undefined }) => (
   <div className="fld"><label htmlFor={id}>{label}</label>{children}{hint && <p className="hint">{hint}</p>}</div>
 );
 
-export function Ring({ pct, size = 56, stroke = 6, color, children }) {
+export function Ring({ pct, size = 56, stroke = 6, color, children, track = "var(--track)" }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const [p, setP] = useState(0);
+  useEffect(() => { const id = requestAnimationFrame(() => setP(pct)); return () => cancelAnimationFrame(id); }, [pct]);
   return (
     <div className="ring" style={{ width: size, height: size }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" strokeWidth={stroke} />
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * Math.min(1, Math.max(0.02, pct))} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={track} strokeWidth={stroke} />
+        <circle className="arc" cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={stroke} strokeLinecap="round" strokeDasharray={`${c * Math.min(1, Math.max(0.02, p))} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
       </svg>
       <div className="ring-c">{children}</div>
     </div>
@@ -143,10 +185,17 @@ export function PhotoPick({ photo, setPhoto }) {
     setBusy(false);
   };
   return photo ? (
-    <div className="ph"><img src={photo} alt="Attached" /><button className="btn ghost sm" onClick={() => setPhoto(null)}>Remove photo</button></div>
+    <div className="ph"><img src={photo} alt="Attached" /><button className="btn secondary sm" onClick={() => setPhoto(null)}>Remove photo</button></div>
   ) : (
     <label className="photo-btn"><Ic n="Camera" />{busy ? "Preparing photo…" : "Add a photo"}<input type="file" accept="image/*" onChange={pick} /></label>
   );
 }
 
 export const Badge = ({ color, children }) => <span className="badge" style={{ "--bc": color } as any}><i />{children}</span>;
+
+/** label + tone for an alert level from attention() */
+export const LEVELS = [
+  { k: 0, name: "Urgent", tone: "bad", c: "var(--bad)" },
+  { k: 1, name: "Due soon", tone: "warn", c: "var(--warn)" },
+  { k: 2, name: "Upcoming", tone: "info", c: "var(--info)" },
+];

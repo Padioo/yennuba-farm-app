@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Ic, uid, today, addDays, fmtDate, tn, sumBy, seed, emptyState, GKEYS, SKEYS, GCOL, CAT_PAL, ICONS, ROLES, CURRENCIES, VARIETIES, HA_PER_ACRE, locOf } from "../lib/model";
 import { useApp } from "../context";
 import { getTheme, setTheme, ThemePref } from "../lib/theme";
-import { Sheet, Fld, PhotoPick } from "../components/ui";
+import { Sheet, Fld, PhotoPick, ConfirmButton, PageHead } from "../components/ui";
 
 export function AddMenu() {
   const { open, close } = useApp();
@@ -17,7 +17,7 @@ export function AddMenu() {
     <Sheet title="What do you want to add?" onClose={close}>
       <div className="menu">
         {items.map(([i, t, sub, fn]) => (
-          <button key={t} onClick={fn}><div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n={i} /></div><div><b>{t}</b><small>{sub}</small></div><Ic n="ChevronRight" s={18} /></button>
+          <button key={t} onClick={fn}><div className="act-i"><Ic n={i} /></div><div><b>{t}</b><small>{sub}</small></div><Ic n="ChevronRight" s={18} /></button>
         ))}
       </div>
     </Sheet>
@@ -74,7 +74,7 @@ export function ActivityForm({ preset = {} as any, edit }) {
 
   return (
     <Sheet title={edit ? "Edit activity" : "Log work"} onClose={close}
-      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Save activity"}</button>{!ok && <p className="hint c">Pick what was done and where.</p>}{edit && <button className="btn danger wide" onClick={del}><Ic n="Trash2" s={16} />Delete this activity</button>}</>}>
+      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Save activity"}</button>{!ok && <p className="hint c">Pick what was done and where.</p>}{edit && <ConfirmButton label="Delete this activity" question="Delete this activity? Its cost comes off your totals. You can undo right after." onConfirm={del} />}</>}>
       <div className="fld"><label>What was done?</label>
         <div className="types">{shownTypes.map((x) => <button key={x.id} className={type === x.id ? "on" : ""} onClick={() => pickType(x.id)}><Ic n={x.ic} /><span>{x.name}</span></button>)}</div>
         <button className="link small" onClick={() => open("types")}>Add or change work types</button>
@@ -128,7 +128,7 @@ export function HarvestForm({ preset = {} as any, edit }) {
   if (s.fields.length === 0) return <Sheet title="Record harvest" onClose={close}><p className="mut">Add a field first, then record its harvest.</p></Sheet>;
   return (
     <Sheet title={edit ? "Edit harvest" : "Record harvest"} onClose={close}
-      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Save harvest"}</button>{edit && <button className="btn danger wide" onClick={del}><Ic n="Trash2" s={16} />Delete this harvest</button>}</>}>
+      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Save harvest"}</button>{edit && <ConfirmButton label="Delete this harvest" question="Delete this harvest record? Yield and stock figures will change. You can undo right after." onConfirm={del} />}</>}>
       <Fld label="Field" id="h-f"><select id="h-f" value={fid} onChange={(e) => setFid(e.target.value)}>{s.fields.map((x) => <option key={x.id} value={x.id}>{x.name}, {U.ar(x.area)}</option>)}</select></Fld>
       <Fld label="Date" id="h-d"><input id="h-d" type="date" value={date} max={t} onChange={(e) => setDate(e.target.value)} /></Fld>
       <div className="fld"><label>Tonnes by size grade</label>
@@ -202,7 +202,7 @@ export function DeliveryForm({ edit }) {
 
   return (
     <Sheet title={edit ? "Edit delivery" : "Record delivery"} onClose={close}
-      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Save delivery"}</button>{!ok && <p className="hint c">Add a buyer, and a price for each size you entered.</p>}{edit && <button className="btn danger wide" onClick={del}><Ic n="Trash2" s={16} />Delete this delivery</button>}</>}>
+      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Save delivery"}</button>{!ok && <p className="hint c">Add a buyer, and a price for each size you entered.</p>}{edit && <ConfirmButton label="Delete this delivery" question="Delete this delivery? Its sale and any payment come off your totals. You can undo right after." onConfirm={del} />}</>}>
       <Fld label="Buyer" id="d-b">
         <input id="d-b" list="buyers" value={buyer} placeholder="Who bought it?" onChange={(e) => setBuyer(e.target.value)} />
         <datalist id="buyers">{buyers.map((b) => <option key={b} value={b} />)}</datalist>
@@ -271,7 +271,7 @@ export function FieldForm({ edit }) {
   };
   return (
     <Sheet title={edit ? "Edit field" : "New field"} onClose={close}
-      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Add field"}</button>{edit && <button className="btn danger wide" onClick={del}><Ic n="Trash2" s={16} />Delete field and its records</button>}</>}>
+      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Add field"}</button>{edit && <ConfirmButton label="Delete field and its records" question={`Delete ${edit.name} with all its work and harvest records? Deliveries are kept but unlinked. You can undo right after.`} confirmLabel="Delete field" onConfirm={del} />}</>}>
       <Fld label="Field name" id="f-n"><input id="f-n" value={name} placeholder="e.g. North 1" onChange={(e) => setName(e.target.value)} /></Fld>
       <div className="two">
         <Fld label={`Size (${U.label})`} id="f-h"><input id="f-h" type="number" inputMode="decimal" min="0" step="any" value={area} onChange={(e) => setArea(e.target.value)} /></Fld>
@@ -300,7 +300,7 @@ export function CapitalForm({ edit }) {
   const del = () => { update((st) => ({ ...st, capital: st.capital.filter((c) => c.id !== edit.id) }), "Capital entry deleted", true); close(); };
   return (
     <Sheet title={edit ? "Edit capital" : "Add capital"} onClose={close}
-      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Add capital"}</button>{edit && <button className="btn danger wide" onClick={del}><Ic n="Trash2" s={16} />Delete this entry</button>}</>}>
+      footer={<><button className="btn wide" disabled={!ok} onClick={save}>{edit ? "Save changes" : "Add capital"}</button>{edit && <ConfirmButton label="Delete this entry" question="Delete this capital entry? The cash position will change. You can undo right after." onConfirm={del} />}</>}>
       <Fld label="Amount" id="c-a"><input id="c-a" type="number" inputMode="decimal" min="0" step="any" value={amount} onChange={(e) => setAmount(e.target.value)} /></Fld>
       <Fld label="Date" id="c-d"><input id="c-d" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} /></Fld>
       <Fld label="Note (optional)" id="c-n"><input id="c-n" value={note} placeholder="Who put it in, or which round" onChange={(e) => setNote(e.target.value)} /></Fld>
@@ -390,7 +390,7 @@ export function TypesEditor() {
         {rows.map((r) => (
           <div className="tcard" key={r.id}>
             <button className="trow" onClick={() => setOpenId(openId === r.id ? null : r.id)} aria-expanded={openId === r.id}>
-              <div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n={r.ic} /></div>
+              <div className="act-i"><Ic n={r.ic} /></div>
               <b>{r.name || "New work type"}</b>
               {r.role && <span className="pill">{ROLES.find((x) => x[0] === r.role)[1].split(" (")[0]}</span>}
               <Ic n={openId === r.id ? "ChevronUp" : "ChevronDown"} s={18} className="chev" />
@@ -436,10 +436,11 @@ export function GradesEditor() {
   );
 }
 
-export function Settings() {
-  const { s, update, close, open } = useApp();
+export function Settings({ page = false }) {
+  const { s, update, close, open, go } = useApp();
   const [m, setM] = useState({ ...s.meta, loc: locOf(s.meta), owner: s.meta.owner || "" });
-  const apply = (msg) => {
+  const done = () => (page ? go("overview") : close());
+  const apply = (msg?) => {
     const toHa = m.unit === "ha" && s.meta.unit !== "ha", toAc = m.unit !== "ha" && s.meta.unit === "ha";
     const factor = toHa ? HA_PER_ACRE : toAc ? 1 / HA_PER_ACRE : 1;
     update((st) => ({
@@ -448,12 +449,14 @@ export function Settings() {
       fields: factor === 1 ? st.fields : st.fields.map((f) => ({ ...f, area: Math.round(f.area * factor * 100) / 100 })),
     }), msg);
   };
+  const keys = ["farm", "owner", "cur", "unit", "terms", "sprayDays", "yieldTarget", "fallbackPrice"];
+  const dirty = keys.some((k) => String(m[k] ?? "") !== String(s.meta[k] ?? "")) || JSON.stringify(m.loc) !== JSON.stringify(locOf(s.meta));
   const changeUnit = (u) => {
     if (u === m.unit) return;
     const f = u === "ha" ? HA_PER_ACRE : 1 / HA_PER_ACRE;
     setM({ ...m, unit: u, yieldTarget: String(Math.round(((parseFloat(m.yieldTarget) || 0) / f) * 10) / 10) });
   };
-  const nav = (kind) => { apply(); open(kind); };
+  const nav = (kind) => { if (dirty) apply(); open(kind); };
   const backup = () => {
     const blob = new Blob([JSON.stringify(s, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -471,50 +474,69 @@ export function Settings() {
         const data = JSON.parse(txt);
         if (!data || !Array.isArray(data.fields) || !Array.isArray(data.acts) || !data.meta) throw new Error("bad");
         update(() => data, "Backup restored", true);
-        close();
+        done();
       } catch (err) { alert("That file is not a valid farm backup."); }
     });
   };
-  return (
-    <Sheet title="Settings" onClose={close} footer={<button className="btn wide" onClick={() => { apply("Settings saved"); close(); }}>Save settings</button>}>
-      <div className="menu tight">
-        <button onClick={() => nav("budget")}><div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n="Wallet" /></div><div><b>Budget and cost categories</b><small>Add, rename or remove categories</small></div><Ic n="ChevronRight" s={18} /></button>
-        <button onClick={() => nav("types")}><div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n="ClipboardList" /></div><div><b>Work types</b><small>The jobs you log, and their icons</small></div><Ic n="ChevronRight" s={18} /></button>
-        <button onClick={() => nav("grades")}><div className="act-i" style={{ "--ac": "#166534" } as any}><Ic n="Scale" /></div><div><b>Size grades</b><small>Match the names your buyers use</small></div><Ic n="ChevronRight" s={18} /></button>
-      </div>
-      <ThemePicker />
+  const sections: [string, string, any][] = [
+    ["Appearance", "Light, dark, or follow this device. Saved on this device only.", <ThemePicker key="t" />],
+    ["Farm profile", "Shown in the sidebar, greeting and on every report.", <div key="p">
       <div className="two">
         <Fld label="Farm name" id="s-f"><input id="s-f" value={m.farm} onChange={(e) => setM({ ...m, farm: e.target.value })} /></Fld>
         <Fld label="Your name (optional)" id="s-o"><input id="s-o" value={m.owner} placeholder="Shown in the greeting" onChange={(e) => setM({ ...m, owner: e.target.value })} /></Fld>
       </div>
       <LocationPicker loc={m.loc} onChange={(loc) => setM({ ...m, loc })} />
+    </div>],
+    ["Units and money", "How amounts and land are shown everywhere.", <div key="u">
       <div className="two">
         <Fld label="Currency" id="s-c"><select id="s-c" value={m.cur} onChange={(e) => setM({ ...m, cur: e.target.value })}>{CURRENCIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Fld>
         <Fld label="Land measurement" id="s-u"><select id="s-u" value={m.unit} onChange={(e) => changeUnit(e.target.value)}><option value="acre">Acres</option><option value="ha">Hectares</option></select></Fld>
       </div>
-      {m.unit !== s.meta.unit && <p className="hint">Saving will convert all your field sizes to {m.unit === "ha" ? "hectares" : "acres"}.</p>}
+      {m.unit !== s.meta.unit && <p className="hint" style={{ marginTop: -8, marginBottom: 14 }}>Saving will convert all your field sizes to {m.unit === "ha" ? "hectares" : "acres"}.</p>}
       <div className="two">
         <Fld label="Default payment terms (days)" id="s-t"><input id="s-t" type="number" inputMode="numeric" min="0" value={m.terms} onChange={(e) => setM({ ...m, terms: e.target.value })} /></Fld>
-        <Fld label="Blight spray every (days)" id="s-s"><input id="s-s" type="number" inputMode="numeric" min="3" value={m.sprayDays} onChange={(e) => setM({ ...m, sprayDays: e.target.value })} /></Fld>
-      </div>
-      <div className="two">
-        <Fld label={`Yield target (t per ${m.unit === "ha" ? "ha" : "acre"})`} id="s-y"><input id="s-y" type="number" inputMode="decimal" min="0" step="any" value={m.yieldTarget} onChange={(e) => setM({ ...m, yieldTarget: e.target.value })} /></Fld>
         <Fld label="Fallback price per tonne" id="s-p"><input id="s-p" type="number" inputMode="decimal" min="0" step="any" value={m.fallbackPrice} onChange={(e) => setM({ ...m, fallbackPrice: e.target.value })} /></Fld>
       </div>
-      <div className="fld"><label>Backup</label>
-        <div className="two">
-          <button className="btn ghost" onClick={backup}><Ic n="Download" s={16} />Download backup</button>
-          <label className="btn ghost"><Ic n="Upload" s={16} />Restore backup<input type="file" accept="application/json,.json" hidden onChange={restore} /></label>
-        </div>
-        <p className="hint">Records are stored on this device only. Download a backup regularly, or to move your records to another phone or computer.</p>
+    </div>],
+    ["Agronomy", "Drive the yield target, spray reminders and outlook.", <div key="a" className="two">
+      <Fld label={`Yield target (t per ${m.unit === "ha" ? "ha" : "acre"})`} id="s-y"><input id="s-y" type="number" inputMode="decimal" min="0" step="any" value={m.yieldTarget} onChange={(e) => setM({ ...m, yieldTarget: e.target.value })} /></Fld>
+      <Fld label="Blight spray every (days)" id="s-s"><input id="s-s" type="number" inputMode="numeric" min="3" value={m.sprayDays} onChange={(e) => setM({ ...m, sprayDays: e.target.value })} /></Fld>
+    </div>],
+    ["Records setup", "Categories, work types and size grades used across the app.", <div key="r" className="menu">
+      <button onClick={() => nav("budget")}><div className="act-i"><Ic n="Wallet" /></div><div><b>Budget and cost categories</b><small>Add, rename or remove categories</small></div><Ic n="ChevronRight" s={18} /></button>
+      <button onClick={() => nav("types")}><div className="act-i"><Ic n="ClipboardList" /></div><div><b>Work types</b><small>The jobs you log, and their icons</small></div><Ic n="ChevronRight" s={18} /></button>
+      <button onClick={() => nav("grades")}><div className="act-i"><Ic n="Scale" /></div><div><b>Size grades</b><small>Match the names your buyers use</small></div><Ic n="ChevronRight" s={18} /></button>
+    </div>],
+    ["Data", "Records are stored on this device only. Download a backup regularly, or to move to another phone or computer.", <div key="d">
+      <div className="two" style={{ marginBottom: 12 }}>
+        <button className="btn secondary" onClick={backup}><Ic n="Download" s={16} />Download backup</button>
+        <label className="btn secondary"><Ic n="Upload" s={16} />Restore backup<input type="file" accept="application/json,.json" hidden onChange={restore} /></label>
       </div>
-      <div className="fld"><label>Demo data</label>
-        <div className="two">
-          <button className="btn ghost" onClick={() => { update(() => seed(), "Demo data restored", true); close(); }}>Load demo data</button>
-          <button className="btn ghost" onClick={() => { update((st) => emptyState(st), "All records cleared", true); close(); }}>Clear all records</button>
-        </div>
-        <p className="hint">Clearing keeps your categories, work types and settings. You can undo right after.</p>
+      <div className="two">
+        <button className="btn secondary" onClick={() => { update(() => seed(), "Demo data loaded", true); done(); }}>Load demo data</button>
+        <ConfirmButton className="btn danger" label="Clear all records" question="Clear every field, activity, harvest, delivery and capital entry? Categories, work types and settings are kept. You can undo right after." confirmLabel="Clear records" onConfirm={() => { update((st) => emptyState(st), "All records cleared", true); done(); }} />
       </div>
+    </div>],
+  ];
+  if (page) {
+    return (
+      <>
+        <PageHead eyebrow="System" title="Settings" sub="Farm profile, appearance, units and data" />
+        <div className="panel">
+          {sections.map(([t, sub, body]) => (
+            <section className="set-sec" key={t}>
+              <header><h3>{t}</h3><p>{sub}</p></header>
+              <div className="body">{body}</div>
+            </section>
+          ))}
+        </div>
+        {dirty && <div className="savebar" role="status"><span>You have unsaved changes</span><span style={{ display: "flex", gap: 8 }}><button className="btn tertiary sm" onClick={() => setM({ ...s.meta, loc: locOf(s.meta), owner: s.meta.owner || "" })}>Discard</button><button className="btn sm" onClick={() => apply("Settings saved")}>Save changes</button></span></div>}
+      </>
+    );
+  }
+  return (
+    <Sheet title="Settings" onClose={close} footer={<button className="btn wide" onClick={() => { apply("Settings saved"); close(); }}>Save settings</button>}>
+      {sections.map(([t, , body]) => <div className="fld" key={t}><label>{t}</label>{body}</div>)}
     </Sheet>
   );
 }
@@ -565,7 +587,7 @@ export function ThemePicker() {
   };
   const opts: [ThemePref, string, string, string[]][] = [["light", "Light", "Sun", ["l", "l"]], ["dark", "Dark", "Moon", ["d", "d"]], ["system", "Automatic", "Monitor", ["l", "d"]]];
   return (
-    <div className="fld"><label>Appearance</label>
+    <div>
       <div className="theme-pick" role="radiogroup" aria-label="Appearance">
         {opts.map(([v, l, ic, sw]) => (
           <button key={v} role="radio" aria-checked={t === v} className={t === v ? "on" : ""} onClick={() => pick(v)}>
@@ -574,7 +596,7 @@ export function ThemePicker() {
           </button>
         ))}
       </div>
-      <p className="hint">Automatic follows your phone or computer’s setting. Saved on this device.</p>
+      <p className="hint">Automatic follows your phone or computer’s setting.</p>
     </div>
   );
 }
